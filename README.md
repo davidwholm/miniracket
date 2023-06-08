@@ -6,8 +6,8 @@ A compiler for the language of the first chapter in [Essentials of Compilation](
 
 ```
 program         := expr
-expr            := integer | variable | let | primitive
-let             := (let ((variable)) expr expr)
+expr            := integer | identifier | let | primitive
+let             := (let ((identifier expr)) expr)
 primitive       := (primitive-op expr*)
 primitive-op    := + | - | read
 ```

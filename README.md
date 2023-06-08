@@ -18,7 +18,7 @@ The compiler has the following passes:
 
 - `parse`, takes a [s-expression](https://en.wikipedia.org/wiki/S-expression) and produces an AST
 - `uniquify`, replaces all variables with unique names to make scoping and shadowing explicit
-- `remove-complex-operands`, simplifies all operands of primitive operations to be atomic, potentially results additional temporary variables
+- `remove-complex-operands`, simplifies all operands of primitive operations to be atomic, potentially resulting in additional temporary variables
 - `type-check`, type checks the program and associates types with all variables
 - `explicate-control`, flattens the AST into a linear sequence of C-like statements
 - `select-instructions`, selects X86 instructions based on said C-like statements

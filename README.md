@@ -1,5 +1,7 @@
 # miniracket
 
+A compiler for the language of the first chapter in [Essentials of Compilation](https://mitpress.mit.edu/9780262047760/essentials-of-compilation/) by Jeremy G. Siek.
+
 ## Language Description
 
 ```
@@ -9,6 +11,21 @@ let             := (let ((variable)) expr expr)
 primitive       := (primitive-op arg ...)
 primitive-op    := + | - | read
 ```
+
+## Passes
+
+The compiler has the following passes:
+
+- `parse`, takes a [s-expression](https://en.wikipedia.org/wiki/S-expression) and produces an AST
+- `uniquify`, replaces all variables with unique names to make scoping and shadowing explicit
+- `remove-complex-operands`, simplifies all operands of primitive operations to be atomic, potentially results additional temporary variables
+- `type-check`, type checks the program and associates types with all variables
+- `explicate-control`, flattens the AST into a linear sequence of C-like statements
+- `select-instructions`, selects X86 instructions based on said C-like statements
+- `assign-homes`, assigns to each variable a stack location and replaces the corresponding variable occurrences with dereferences
+- `patch-instructions`, makes sure that all instructions are valid X86 (at most one memory reference per instruction, etc.)
+- `prelude-and-conclusion`, generates necessary prelude and conclusion to set up for the main code (stashing `rbp`, adjusting `rsp` etc.)
+- `print-x86`, takes the program and translates it into a string of valid X86 code, ready to be assembled
 
 ## Usage
 

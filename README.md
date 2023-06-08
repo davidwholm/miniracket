@@ -32,7 +32,9 @@ The compiler has the following passes:
 The compiler takes either a filename to read from or reads from `stdin`. It spits out x86 assembly code, which can be redirected to file.
 
 ```console
-$ racket main.rkt <filename> > test.S
-$ gcc test.S runtime.c -o program
+$ echo "(+ 10 32)" | racket main.rkt > program.S
+$ gcc program.S runtime.c -o program
 $ ./program
+$ echo $?
+42
 ```

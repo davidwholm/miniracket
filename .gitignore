@@ -15,3 +15,5 @@ compiled/
 # Dependency tracking files
 *.dep
 
+# Binaries
+*.out

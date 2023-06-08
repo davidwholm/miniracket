@@ -4,10 +4,10 @@
 
 ```
 program			:= expr
-expr			:= integer | variable | let | primitive
-let				:= (let ((variable)) expr expr)
-primitive		:= (primitive-op arg ...)
-primitive-op	:= + | - | read
+expr            := integer | variable | let | primitive
+let             := (let ((variable)) expr expr)
+primitive       := (primitive-op arg ...)
+primitive-op    := + | - | read
 ```
 
 ## Usage

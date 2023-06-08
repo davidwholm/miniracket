@@ -3,7 +3,7 @@
 ## Language Description
 
 ```
-program			:= expr
+program         := expr
 expr            := integer | variable | let | primitive
 let             := (let ((variable)) expr expr)
 primitive       := (primitive-op arg ...)

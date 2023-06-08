@@ -4,9 +4,8 @@
 ;; (prelude) and teardown (conclusion) in terms of X86 (base pointer,
 ;; stack pointer) before being able to run the main code
 
-(provide (contract-out
-          ;; generates prelude and conclusion for the main code and stores it in the info field of the program
-          [prelude-and-conclusion (-> @program? @program?)]))
+(provide ;; generates prelude and conclusion for the main code and stores it in the info field of the program
+         (contract-out [prelude-and-conclusion (-> @program? @program?)]))
 
 (require "ast.rkt")
 

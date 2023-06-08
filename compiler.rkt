@@ -2,9 +2,8 @@
 
 ;; the module implements the whole compiler as a pipeline function from s-expression to X86
 
-(provide (contract-out
-          ;; compiles a s-expression into a X86 string
-          [compile (-> any/c string?)]))
+(provide ;; compiles a s-expression into a X86 string
+         (contract-out [compile (-> any/c string?)]))
 
 (require "parse.rkt"
          "uniquify.rkt"
@@ -33,7 +32,5 @@
       print-x86))
 
 (module+ test
-  (define compiled
-    (compile '(+ (let ((x (+ 23 23))) (+ x 10))
-                 23)))
+  (define compiled (compile '(+ (let ([x (+ 23 23)]) (+ x 10)) 23)))
   (display-to-file compiled "test.S" #:exists 'truncate))

@@ -6,16 +6,11 @@
 ;; (listof string) -> sexp
 (define (args->sexp args)
   (match args
-    [(== empty)
-     (read)]
-    [(list filename)
-     (with-input-from-file filename
-       (lambda ()
-         (read)))]))
+    [(== empty) (read)]
+    [(list filename) (with-input-from-file filename (lambda () (read)))]))
 
-(command-line
- #:program "miniracket"
- #:args args
- (define sexp (args->sexp args))
- (define compiled (compile sexp))
- (displayln compiled))
+(command-line #:program "miniracket"
+              #:args args
+              (define sexp (args->sexp args))
+              (define compiled (compile sexp))
+              (displayln compiled))

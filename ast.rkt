@@ -3,38 +3,25 @@
 ;; the module defines abstract syntax nodes and auxiliary data structures
 
 (provide (contract-out
-          [struct @program ((info dict?)
-                            (body any/c))]
-
+          (struct @program ((info dict?) (body any/c)))
           ;; l-var
-          [struct @let ((var symbol?)
-                        (rhs any/c)
-                        (body any/c))]
-          [struct @primitive ((op symbol?)
-                              (args (listof any/c)))]
-          [struct @integer ((n integer?))]
-          [struct @variable ((x symbol?))]
-
+          (struct @let ((var symbol?) (rhs any/c) (body any/c)))
+          (struct @primitive ((op symbol?) (args (listof any/c))))
+          (struct @integer ((n integer?)))
+          (struct @variable ((x symbol?)))
           ;; c-var
-          [struct @return ((val any/c))]
-          [struct @sequence ((stmt @assignment?)
-                             (tail (or/c @sequence? @return?)))]
-          [struct @assignment ((var any/c)
-                               (val any/c))]
-
+          (struct @return ((val any/c)))
+          (struct @sequence ((stmt @assignment?) (tail (or/c @sequence? @return?))))
+          (struct @assignment ((var any/c) (val any/c)))
           ;; x86-var
-          [struct @register ((name symbol?))]
-          [struct @dereference ((reg symbol?)
-                                (offset integer?))]
-          [struct @jump ((label symbol?))]
-          [struct @instruction ((op symbol?)
-                                (args (listof (or/c @dereference?
-                                                    @variable?
-                                                    @register?
-                                                    @immediate?))))]
-          [struct @immediate ((n integer?))]
-          [struct @call ((label symbol?)
-                         (arity integer?))]))
+          (struct @register ((name symbol?)))
+          (struct @dereference ((reg symbol?) (offset integer?)))
+          (struct @jump ((label symbol?)))
+          (struct @instruction
+                  ((op symbol?)
+                   (args (listof (or/c @dereference? @variable? @register? @immediate?)))))
+          (struct @immediate ((n integer?)))
+          (struct @call ((label symbol?) (arity integer?)))))
 
 (struct @program (info body) #:transparent)
 

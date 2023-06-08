@@ -1,6 +1,6 @@
 # miniracket
 
-## usage
+## Usage
 
 The compiler takes either a filename to read from or reads from `stdin`. It spits out x86 assembly code, which can be redirected to file.
 

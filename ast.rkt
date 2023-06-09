@@ -18,8 +18,8 @@
           (struct @dereference ((reg symbol?) (offset integer?)))
           (struct @jump ((label symbol?)))
           (struct @instruction
-                  ((op symbol?)
-                   (args (listof (or/c @dereference? @variable? @register? @immediate?)))))
+            ((op symbol?)
+             (args (listof (or/c @dereference? @variable? @register? @immediate?)))))
           (struct @immediate ((n integer?)))
           (struct @call ((label symbol?) (arity integer?)))))
 

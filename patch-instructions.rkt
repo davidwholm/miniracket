@@ -11,12 +11,19 @@
 
 (require "ast.rkt")
 
+
+(define immediate-limit (expt 2 16))
+
+(define (immediate-too-large? n)
+  (> n immediate-limit))
+
 ;; patch-instruction : instruction -> (listof instruction)
 (define (patch-instruction instruction)
   (match instruction
-    [(or (@instruction op (list (and op1 (@dereference _ _)) (and op2 (@dereference _ _))))
+    [(or (@instruction op (list (and op1 (@dereference _ _))
+                                (and op2 (@dereference _ _))))
          (@instruction op
-                       (list (and op1 (@immediate (? (lambda (n) (> n (expt 2 16))))))
+                       (list (and op1 (@immediate (? immediate-too-large?)))
                              (and op2 (@dereference _ _)))))
      (list (@instruction 'movq (list op1 (@register 'rax)))
            (@instruction op (list (@register 'rax) op2)))]

@@ -58,8 +58,8 @@
 ;; write-set : instruction -> (listof (@register | @variable))
 (define (write-set instruction)
   (match instruction
-    [(@instruction (or 'movq 'addq 'subq) (list _ read))
-     (list read)]
+    [(@instruction (or 'movq 'addq 'subq) (list _ written))
+     (list written)]
     [(@call label arity)
      caller-saved-registers]
     [instruction/no-writes empty]))
@@ -89,11 +89,32 @@
     [(@program info body)
      (define label->live (list (cons 'conclusion (list (@register 'rax)
                                                        (@register 'rsp)))))
-     (define live (uncover-live* body))
+     (define live (uncover-live* body label->live))
      (@program (dict-set info 'live live) body)]))
+
+
 
 (module+ test
   (require rackunit)
+
+  (test-case "Figure 3.4 from book"
+    (define instructions (list (@instruction 'movq (list (@immediate 5) (@variable 'x)))
+                               (@instruction 'movq (list (@immediate 30) (@variable 'b)))
+                               (@instruction 'movq (list (@variable 'a) (@variable 'c)))
+                               (@instruction 'movq (list (@immediate 10) (@variable 'b)))
+                               (@instruction 'addq (list (@variable 'b) (@variable 'c)))))
+    (define expected-live (list empty
+                                (set (@variable 'a))
+                                (set (@variable 'a))
+                                (set (@variable 'a))
+                                (set (@variable 'a))
+                                (set (@variable 'c))
+                                (set (@variable 'c))
+                                (set (@variable 'b) (@variable 'c))
+                                (set (@variable 'b) (@variable 'c))
+                                empty))
+    (check-equal? (uncover-live* instructions empty)
+                  expected-live))
 
   (test-case "An empty list of instructions has one empty live set"
     (check-equal? (uncover-live* empty empty)

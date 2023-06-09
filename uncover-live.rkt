@@ -71,36 +71,48 @@
 ;; compute the list of sets of live variables at (between) any given program point
 
 ;; uncover-live* : (listof instruction) -> (listof (setof (variable | register)))
-(define (uncover-live* instructions)
+(define (uncover-live* instructions label->live)
   (match instructions
     [(== empty)
      (list empty)]
     [(list* instruction instructions)
-     (match-define (list* after0 after*) (uncover-live* instructions))
+     (match-define (list* after0 after*) (uncover-live* instructions label->live))
      (define live/not-written (set-subtract after0 (write-set instruction)))
      (define read (read-set instruction))
-     (define before (set-union live/not-written read))
+     (define before (match instruction
+                      [(@jump label) (dict-ref label->live label)]
+                      [non-jump (set-union live/not-written read)]))
      (list* before after0 after*)]))
 
 (define (uncover-live program)
   (match program
     [(@program info body)
+     (define label->live (list (cons 'conclusion (list (@register 'rax)
+                                                       (@register 'rsp)))))
      (define live (uncover-live* body))
      (@program (dict-set info 'live live) body)]))
 
 (module+ test
   (require rackunit)
-  
+
   (test-case "An empty list of instructions has one empty live set"
-    (check-equal? (uncover-live* empty)
+    (check-equal? (uncover-live* empty empty)
                   (list empty)))
 
   (test-case "A list with one write instruction and none that read again yields three empty live sets"
     (check-equal? (uncover-live* (list (@instruction 'movq (list (@immediate 23) (@variable 'x)))
-                                       (@call 'read_int 0)))
+                                       (@call 'read_int 0))
+                                 empty)
                   (list empty empty empty)))
 
   (test-case "A list with one write instruction and one that reads it again yields one empty, one non-empty (with the written location), and one empty live set"
     (check-equal? (uncover-live* (list (@instruction 'movq (list (@immediate 23) (@variable 'x)))
-                                       (@instruction 'movq (list (@variable 'x) (@variable 'y)))))
-                  (list empty (list (@variable 'x)) empty))))
+                                       (@instruction 'movq (list (@variable 'x) (@variable 'y))))
+                                 empty)
+                  (list empty (list (@variable 'x)) empty)))
+
+  (test-case "A list with one jump instruction yields the live variables at the target of the jump and one empty live set"
+    (define live-at-conclusion (list (@register 'rax)
+                                     (@register 'rsp)))
+    (check-equal? (uncover-live* (list (@jump 'conclusion)) (list (cons 'conclusion live-at-conclusion)))
+                  (list live-at-conclusion empty))))

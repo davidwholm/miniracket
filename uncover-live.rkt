@@ -8,7 +8,8 @@
           ;; stores it in the info field
           [uncover-live (-> @program? @program?)]))
 
-(require "ast.rkt")
+(require "ast.rkt"
+         racket/trace)
 
 ;; list of callee saved registers, that is, registers that the callee
 ;; has the responsibility of stashing away if being used
@@ -42,16 +43,16 @@
     [(@instruction 'movq (list (and read (or (@variable _)
                                              (@register _)))
                                _))
-     (list read)]
+     (set read)]
     [(@instruction (or 'addq 'subq) (list (and read-a (or (@variable _)
                                                           (@register _)))
                                           read-b)) ; read-b is always a location (cannot write to immediate)
-     (list read-a read-b)]
+     (set read-a read-b)]
     [(@instruction (or 'addq 'subq) (list _ read))
-     (list read)]
+     (set read)]
     [(@call label arity)
-     (take argument-passing-registers arity)]
-    [instruction/no-reads empty]))
+     (list->set (take argument-passing-registers arity))]
+    [instruction/no-reads (set)]))
 
 ;; compute the list of locations an instruction writes to
 
@@ -59,10 +60,10 @@
 (define (write-set instruction)
   (match instruction
     [(@instruction (or 'movq 'addq 'subq) (list _ written))
-     (list written)]
+     (set written)]
     [(@call label arity)
-     caller-saved-registers]
-    [instruction/no-writes empty]))
+     (list->set caller-saved-registers)]
+    [instruction/no-writes (set)]))
 
 ;; live-after(n) = ∅
 ;; live-after(k) = live-before(k + 1)
@@ -74,7 +75,7 @@
 (define (uncover-live* instructions label->live)
   (match instructions
     [(== empty)
-     (list empty)]
+     (list (set))]
     [(list* instruction instructions)
      (match-define (list* after0 after*) (uncover-live* instructions label->live))
      (define live/not-written (set-subtract after0 (write-set instruction)))
@@ -87,53 +88,47 @@
 (define (uncover-live program)
   (match program
     [(@program info body)
-     (define label->live (list (cons 'conclusion (list (@register 'rax)
-                                                       (@register 'rsp)))))
+     (define label->live (list (cons 'conclusion (set (@register 'rax)
+                                                      (@register 'rsp)))))
      (define live (uncover-live* body label->live))
      (@program (dict-set info 'live live) body)]))
-
-
 
 (module+ test
   (require rackunit)
 
   (test-case "Figure 3.4 from book"
-    (define instructions (list (@instruction 'movq (list (@immediate 5) (@variable 'x)))
+    (define instructions (list (@instruction 'movq (list (@immediate 5) (@variable 'a)))
                                (@instruction 'movq (list (@immediate 30) (@variable 'b)))
                                (@instruction 'movq (list (@variable 'a) (@variable 'c)))
                                (@instruction 'movq (list (@immediate 10) (@variable 'b)))
                                (@instruction 'addq (list (@variable 'b) (@variable 'c)))))
-    (define expected-live (list empty
-                                (set (@variable 'a))
-                                (set (@variable 'a))
+    (define expected-live (list (set)
                                 (set (@variable 'a))
                                 (set (@variable 'a))
                                 (set (@variable 'c))
-                                (set (@variable 'c))
                                 (set (@variable 'b) (@variable 'c))
-                                (set (@variable 'b) (@variable 'c))
-                                empty))
+                                (set)))
     (check-equal? (uncover-live* instructions empty)
                   expected-live))
 
   (test-case "An empty list of instructions has one empty live set"
     (check-equal? (uncover-live* empty empty)
-                  (list empty)))
+                  (list (set))))
 
   (test-case "A list with one write instruction and none that read again yields three empty live sets"
     (check-equal? (uncover-live* (list (@instruction 'movq (list (@immediate 23) (@variable 'x)))
                                        (@call 'read_int 0))
                                  empty)
-                  (list empty empty empty)))
+                  (list (set) (set) (set))))
 
   (test-case "A list with one write instruction and one that reads it again yields one empty, one non-empty (with the written location), and one empty live set"
     (check-equal? (uncover-live* (list (@instruction 'movq (list (@immediate 23) (@variable 'x)))
                                        (@instruction 'movq (list (@variable 'x) (@variable 'y))))
                                  empty)
-                  (list empty (list (@variable 'x)) empty)))
+                  (list (set) (set (@variable 'x)) (set))))
 
   (test-case "A list with one jump instruction yields the live variables at the target of the jump and one empty live set"
-    (define live-at-conclusion (list (@register 'rax)
-                                     (@register 'rsp)))
+    (define live-at-conclusion (set (@register 'rax)
+                                    (@register 'rsp)))
     (check-equal? (uncover-live* (list (@jump 'conclusion)) (list (cons 'conclusion live-at-conclusion)))
-                  (list live-at-conclusion empty))))
+                  (list live-at-conclusion (set)))))

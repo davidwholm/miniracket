@@ -44,6 +44,8 @@
                                              (@register _)))
                                _))
      (set read)]
+    [(@instruction 'negq (list read))
+     (set read)]
     [(@instruction (or 'addq 'subq) (list (and read-a (or (@variable _)
                                                           (@register _)))
                                           read-b)) ; read-b is always a location (cannot write to immediate)
@@ -60,6 +62,8 @@
 (define (write-set instruction)
   (match instruction
     [(@instruction (or 'movq 'addq 'subq) (list _ written))
+     (set written)]
+    [(@instruction 'negq (list written))
      (set written)]
     [(@call label arity)
      (list->set caller-saved-registers)]
@@ -95,6 +99,36 @@
 
 (module+ test
   (require rackunit)
+
+  (test-case "Figure 3.5 from book"
+    (define instructions (list (@instruction 'movq (list (@immediate 1) (@variable 'v)))
+                               (@instruction 'movq (list (@immediate 42) (@variable 'w)))
+                               (@instruction 'movq (list (@variable 'v) (@variable 'x)))
+                               (@instruction 'addq (list (@immediate 7) (@variable 'x)))
+                               (@instruction 'movq (list (@variable 'x) (@variable 'y))) 
+                              (@instruction 'movq (list (@variable 'x) (@variable 'z)))
+                               (@instruction 'addq (list (@variable 'w) (@variable 'z)))
+                               (@instruction 'movq (list (@variable 'y) (@variable 't)))
+                               (@instruction 'negq (list (@variable 't)))
+                               (@instruction 'movq (list (@variable 'z) (@register 'rax)))
+                               (@instruction 'addq (list (@variable 't) (@register 'rax)))
+                               (@jump 'conclusion)))
+    (define expected-live (list (set (@register 'rsp))
+                                (set (@variable 'v) (@register 'rsp))
+                                (set (@variable 'v) (@variable 'w) (@register 'rsp))
+                                (set (@variable 'w) (@variable 'x) (@register 'rsp))
+                                (set (@variable 'w) (@variable 'x) (@register 'rsp))
+                                (set (@variable 'w) (@variable 'x) (@variable 'y) (@register 'rsp))
+                                (set (@variable 'w) (@variable 'y) (@variable 'z) (@register 'rsp))
+                                (set (@variable 'y) (@variable 'z) (@register 'rsp))
+                                (set (@variable 't) (@variable 'z) (@register 'rsp))
+                                (set (@variable 't) (@variable 'z) (@register 'rsp))
+                                (set (@register 'rax) (@variable 't) (@register 'rsp))
+                                (set (@register 'rax) (@register 'rsp))
+                                (set)))
+    (check-equal? (uncover-live* instructions (list (cons 'conclusion (set (@register 'rax)
+                                                                           (@register 'rsp)))))
+                  expected-live))
 
   (test-case "Figure 3.4 from book"
     (define instructions (list (@instruction 'movq (list (@immediate 5) (@variable 'a)))

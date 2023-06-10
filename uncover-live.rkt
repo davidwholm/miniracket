@@ -106,7 +106,7 @@
                                (@instruction 'movq (list (@variable 'v) (@variable 'x)))
                                (@instruction 'addq (list (@immediate 7) (@variable 'x)))
                                (@instruction 'movq (list (@variable 'x) (@variable 'y))) 
-                              (@instruction 'movq (list (@variable 'x) (@variable 'z)))
+                               (@instruction 'movq (list (@variable 'x) (@variable 'z)))
                                (@instruction 'addq (list (@variable 'w) (@variable 'z)))
                                (@instruction 'movq (list (@variable 'y) (@variable 't)))
                                (@instruction 'negq (list (@variable 't)))

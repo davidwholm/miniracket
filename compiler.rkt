@@ -35,6 +35,10 @@
       ))
 
 (module+ test
-  (define compiled (compile '(+
-                              (let ([x (+ 23 23)]) (+ x 10))
-                              23))))
+  (define compiled (compile '(let ([v 1])
+                               (let ([w 42])
+                                 (let ([x (+ v 7)])
+                                   (let ([y x])
+                                     (let ([z (+ x w)])
+                                       (+ z (- y y)))))))))
+  compiled)

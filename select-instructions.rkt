@@ -7,20 +7,13 @@
          (contract-out [select-instructions (-> @program? @program?)]))
 
 (require "ast.rkt"
+         "location.rkt"
          (for-syntax syntax/parse))
 
 (define (select-operand operand)
   (match operand
     [(@integer n) (@immediate n)]
     [(@variable x) (@variable x)]))
-
-(define-match-expander location
-  (syntax-parser
-    [(_ pattern ...) #'(and (or (@register _) (@variable _)) pattern ...)]))
-
-(define-match-expander operand
-  (syntax-parser
-    [(_ pattern ...) #'(and (or (@variable _) (@integer _)) pattern ...)]))
 
 (define (select-stmt stmt)
   (match stmt

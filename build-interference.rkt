@@ -89,8 +89,6 @@
     (check-equal? ((collect-conflicts instruction) live)
                   expected))
 
-  (test-case "A move instruction with a write at a program point with one live variable")
-
   (test-case "Figure 3.5 from book"
     (define instructions (list (@instruction 'movq (list (@immediate 1) (@variable 'v)))
                                (@instruction 'movq (list (@immediate 42) (@variable 'w)))

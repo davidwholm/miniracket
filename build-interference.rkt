@@ -29,8 +29,9 @@
        ;; same value and no conflict occurs
        (for/list ([v after]
                   #:do [(define same-as-source? (equal? v src))
-                        (define writes-to-live? (not (equal? v dst)))
-                        (define conflicts? (and (not same-as-source?) writes-to-live?))]
+                        (define same-as-destination? (equal? v dst))
+                        (define no-conflict? (or same-as-source? same-as-destination?))
+                        (define conflicts? (not no-conflict?))]
                   #:when conflicts?)
          (list dst v)))]
     [non-move
@@ -40,8 +41,8 @@
        (for*/list ([dst (write-set non-move)]
                    [v after]
                    #:do [(define same-as-destination (equal? v dst))
-                         (define writes-to-live? (not same-as-destination))
-                         (define conflicts? writes-to-live?)]
+                         (define no-conflict? same-as-destination)
+                         (define conflicts? (not no-conflict?))]
                    #:when conflicts?)
          (list dst v)))]))
 
@@ -74,7 +75,23 @@
 (module+ test
   (require rackunit)
 
-    (test-case "Figure 3.5 from book"
+  (test-case "A move instruction with a write at a program point with one live variable results in a list of the corresponding conflict specification"
+    (define instruction (@instruction 'movq (list (@immediate 10) (@variable 'y))))
+    (define live (set (@variable 'x)))
+    (define expected (list (list (@variable 'y) (@variable 'x))))
+    (check-equal? ((collect-conflicts instruction) live)
+                  expected))
+
+  (test-case "A non-move instruction with a write at a program point with one live variable result in a list of the corresponding conflict specification"
+    (define instruction (@instruction 'addq (list (@immediate 10) (@variable 'y))))
+    (define live (set (@variable 'x)))
+    (define expected (list (list (@variable 'y) (@variable 'x))))
+    (check-equal? ((collect-conflicts instruction) live)
+                  expected))
+
+  (test-case "A move instruction with a write at a program point with one live variable")
+
+  (test-case "Figure 3.5 from book"
     (define instructions (list (@instruction 'movq (list (@immediate 1) (@variable 'v)))
                                (@instruction 'movq (list (@immediate 42) (@variable 'w)))
                                (@instruction 'movq (list (@variable 'v) (@variable 'x)))

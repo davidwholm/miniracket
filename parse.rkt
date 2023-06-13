@@ -2,8 +2,8 @@
 
 ;; the module implements the parsing of a s-expression into an abstract syntax tree
 
-(provide ;; parses a s-expression into a program
-         (contract-out [parse (-> any/c @program?)]))
+;; parses a s-expression into a program
+(provide (contract-out [parse (-> any/c @program?)]))
 
 (require "ast.rkt")
 

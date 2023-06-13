@@ -2,24 +2,28 @@
 
 (require "heap.rkt")
 
-(provide make-pqueue pqueue-push! pqueue-pop! pqueue-decrease-key! pqueue-count
-	 set-node-key! node-key)
+(provide make-pqueue
+         pqueue-push!
+         pqueue-pop!
+         pqueue-decrease-key!
+         pqueue-count
+         set-node-key!
+         node-key)
 
 ;; priority queue (smallest priority first)
 
 (struct node ([key #:mutable] [index #:mutable #:auto])
-	#:methods gen:custom-write
-	[(define (write-proc node port mode)
-	   (fprintf port "(pq-node ~a)" (node-key node)))])
+  #:methods gen:custom-write
+  [(define (write-proc node port mode)
+     (fprintf port "(pq-node ~a)" (node-key node)))])
 
 (define (make-node<=? <=?)
-  (lambda (x y)
-    (<=? (node-key x) (node-key y))))
+  (lambda (x y) (<=? (node-key x) (node-key y))))
 
 (define (notify-node n index)
   (set-node-index! n index))
 
-(define (make-pqueue <=? [init '()])
+(define (make-pqueue <=? (init '()))
   (list->heap (make-node<=? <=?) init notify-node))
 
 (define (pqueue-push! q key)

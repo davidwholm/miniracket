@@ -2,8 +2,8 @@
 
 ;; the module implements the type checker that verifies the typing soundness of a l-var program
 
-(provide ;; type checks the program and returns it with any modification the type checker sees fit
-         (contract-out [type-check (-> @program? @program?)]))
+;; type checks the program and returns it with any modification the type checker sees fit
+(provide (contract-out [type-check (-> @program? @program?)]))
 
 (require "ast.rkt")
 

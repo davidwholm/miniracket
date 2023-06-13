@@ -8,15 +8,9 @@
          operand
          (contract-out
           ;; computes the set of locations an instruction reads from
-          [read-set (-> (or/c @jump?
-                              @instruction?
-                              @call?)
-                        (set/c (or/c @variable? @register?)))]
+          [read-set (-> (or/c @jump? @instruction? @call?) (set/c (or/c @variable? @register?)))]
           ;; computes the set of locations an instruction writes to
-          [write-set (-> (or/c @jump?
-                               @instruction?
-                               @call?)
-                         (set/c (or/c @variable? @register?)))]))
+          [write-set (-> (or/c @jump? @instruction? @call?) (set/c (or/c @variable? @register?)))]))
 
 (require "ast.rkt"
          (for-syntax syntax/parse))
@@ -59,20 +53,14 @@
 
 (define (read-set instruction)
   (match instruction
-    [(@instruction 'movq (list (and read (or (@variable _)
-                                             (@register _)))
-                               _))
-     (set read)]
-    [(@instruction 'negq (list read))
-     (set read)]
-    [(@instruction (or 'addq 'subq) (list (and read-a (or (@variable _)
-                                                          (@register _)))
-                                          read-b)) ; read-b is always a location (cannot write to immediate)
+    [(@instruction 'movq (list (and read (or (@variable _) (@register _))) _)) (set read)]
+    [(@instruction 'negq (list read)) (set read)]
+    [(@instruction (or 'addq 'subq)
+                   (list (and read-a (or (@variable _) (@register _)))
+                         read-b)) ; read-b is always a location (cannot write to immediate)
      (set read-a read-b)]
-    [(@instruction (or 'addq 'subq) (list _ read))
-     (set read)]
-    [(@call label arity)
-     (list->set (take argument-passing-registers arity))]
+    [(@instruction (or 'addq 'subq) (list _ read)) (set read)]
+    [(@call label arity) (list->set (take argument-passing-registers arity))]
     [instruction/no-reads (set)]))
 
 ;; compute the list of locations an instruction writes to
@@ -80,10 +68,7 @@
 ;; write-set : instruction -> (listof (or register variable))
 (define (write-set instruction)
   (match instruction
-    [(@instruction (or 'movq 'addq 'subq) (list _ written))
-     (set written)]
-    [(@instruction 'negq (list written))
-     (set written)]
-    [(@call label arity)
-     (list->set caller-saved-registers)]
+    [(@instruction (or 'movq 'addq 'subq) (list _ written)) (set written)]
+    [(@instruction 'negq (list written)) (set written)]
+    [(@call label arity) (list->set caller-saved-registers)]
     [instruction/no-writes (set)]))

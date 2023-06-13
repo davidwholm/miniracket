@@ -2,24 +2,23 @@
 
 ;; the module implements the allocation of variables to registers
 
-(provide (contract-out
-          ;; assigns to each variable a register if possible, or
-          ;; spills it onto the stack otherwise; the assigned
-          ;; locations are stored in the info field under 'locations
-          [allocate-registers (-> @program? @program?)]))
+(provide ;; assigns to each variable a register if possible, or
+         ;; spills it onto the stack otherwise; the assigned
+         ;; locations are stored in the info field under 'locations
+         (contract-out [allocate-registers (-> @program? @program?)]))
 
 (require "ast.rkt"
          "priority-queue.rkt"
          "util.rkt"
          graph)
 
-
 ;; registers/colors : (dict @register integer)
 
 ;; all registers with their corresponding colors
-(define registers/colors (for/hash ([register '(r15 r11 rbp rsp rax rcx rdx rsi rdi r8 r9 r10 rbx r12 r13 r14)]
-                                    [color (in-range -5 11)])
-                           (values (@register register) color)))
+(define registers/colors
+  (for/hash ([register '(r15 r11 rbp rsp rax rcx rdx rsi rdi r8 r9 r10 rbx r12 r13 r14)]
+             [color (in-range -5 11)])
+    (values (@register register) color)))
 
 ;; select-color : (list integer) -> integer
 
@@ -29,19 +28,15 @@
   (define available-register-colors (set-subtract (range 11) taken-colors))
   (cond
     [(empty? available-register-colors)
-     (define highest-color (if (empty? taken-colors)
-                               -1
-                               (apply max taken-colors)))
+     (define highest-color (if (empty? taken-colors) -1 (apply max taken-colors)))
      (add1 highest-color)]
-    [else
-     (apply min available-register-colors)]))
+    [else (apply min available-register-colors)]))
 
 ;; get-neighboring-colors : (undirected-graph (or @register @variable) (or @variable @register)) -> (dict @variable integer) -> (or @register @variable) -> (list integer)
 
 ;; compute the list of neighboring colors
 (define (get-neighboring-colors graph colors location)
-  (for/list ([neighbor (in-neighbors graph location)]
-             #:when (dict-has-key? colors neighbor))
+  (for/list ([neighbor (in-neighbors graph location)] #:when (dict-has-key? colors neighbor))
     (dict-ref colors neighbor)))
 
 ;; degree-of-saturation : (undirected-graph (or @register @variable) (or @variable @register)) -> (dict @variable integer) -> (or @register @variable) -> integer
@@ -56,8 +51,7 @@
 ;; maximum degree of saturation
 (define (make-worklist graph colors)
   (define (<=? loc-a loc-b)
-    (>= (degree-of-saturation graph colors loc-a)
-        (degree-of-saturation graph colors loc-b)))
+    (>= (degree-of-saturation graph colors loc-a) (degree-of-saturation graph colors loc-b)))
   (make-pqueue <=?))
 
 ;; color-graph : (undirected-graph (or @variable @register) (or @variable @register)) -> (dict @variable integer)
@@ -80,7 +74,8 @@
         #:do [(define handle (pqueue-push! worklist vertex))])
     (dict-set! handles vertex handle))
   ;; process the worklist until all variables are colored
-  (until (zero? (pqueue-count worklist)) #:result colors
+  (until (zero? (pqueue-count worklist))
+         #:result colors
          (define next (pqueue-pop! worklist))
          (define next-color (select-color (get-neighboring-colors graph colors next)))
          (displayln (format "Assigning ~v to ~v" next-color next))
@@ -93,8 +88,9 @@
 ;; registers/allocatable : (vector @register)
 
 ;; registers available for allocation
-(define registers/allocatable (for/vector ([register '(rcx rdx rsi rdi r8 r9 r10 rbx r12 r13 r14)])
-                                (@register register)))
+(define registers/allocatable
+  (for/vector ([register '(rcx rdx rsi rdi r8 r9 r10 rbx r12 r13 r14)])
+    (@register register)))
 
 ;; k : integer
 
@@ -107,8 +103,7 @@
 ;; stack location
 (define (allocate-color color)
   (cond
-    [(< color k)
-     (vector-ref registers/allocatable color)]
+    [(< color k) (vector-ref registers/allocatable color)]
     [else
      (define offset (modulo color k))
      (define offset*int-size (* offset 8))
@@ -120,9 +115,7 @@
 ;; return a dictionary mapping variable names to locations, either
 ;; registers or stack locations
 (define (allocate-variables colors)
-  (for/fold ([allocated empty])
-            ([(location color) (in-dict colors)]
-             #:when (@variable? location))
+  (for/fold ([allocated empty]) ([(location color) (in-dict colors)] #:when (@variable? location))
     (dict-set allocated location (allocate-color color))))
 
 (define (allocate-registers program)
@@ -137,23 +130,19 @@
   (require rackunit)
 
   (test-case "Selecting a color for a variable with no saturation selects 0"
-    (check-equal? (select-color empty)
-                  0))
+    (check-equal? (select-color empty) 0))
 
   (test-case "Selecting a color for a variable with no registers left to choose, selects one more than the maximum color"
     (define taken (range 11))
     (define expected (add1 (apply max taken)))
-    (check-equal? (select-color taken)
-                  expected))
+    (check-equal? (select-color taken) expected))
 
   (test-case "Selecting a color for a variable with colors taken in a lower and upper range with a gap in the middle chooses the first (lowest available color) in the middle"
     (define expected 5)
     (define taken (append (range 0 expected) (range (+ expected 2) 11)))
-    (check-equal? (select-color taken)
-                  expected))
+    (check-equal? (select-color taken) expected))
 
-    (test-case "Selecting a color for a variable with colors taken in a lower and upper range with a gap of one in the middle chooses the color in the middle"
+  (test-case "Selecting a color for a variable with colors taken in a lower and upper range with a gap of one in the middle chooses the color in the middle"
     (define expected 5)
     (define taken (append (range 0 expected) (range (add1 expected) 11)))
-    (check-equal? (select-color taken)
-                  expected)))
+    (check-equal? (select-color taken) expected)))

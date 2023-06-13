@@ -3,8 +3,8 @@
 ;; the module implements uniquification of l-var programs
 ;; uniquification entails replacing all variable names with unique variable names to make scoping explicit
 
-(provide ;; uniquifies all variables present in the body of the program
-         (contract-out [uniquify (-> @program? @program?)]))
+;; uniquifies all variables present in the body of the program
+(provide (contract-out [uniquify (-> @program? @program?)]))
 
 (require "ast.rkt")
 

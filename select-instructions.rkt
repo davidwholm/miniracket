@@ -21,6 +21,14 @@
     [(@assignment (location dst) (operand op))
      (define src (select-operand op))
      (list (@instruction 'movq (list src dst)))]
+    ;; x = - x
+    [(@assignment (location dst) (@primitive '- (list (location dst))))
+     (list (@instruction 'negq (list dst)))]
+    ;; x = - y
+    [(@assignment (location dst) (@primitive '- (list op)))
+     (define src (select-operand op))
+     (list (@instruction 'movq (list src dst))
+           (@instruction 'negq (list dst)))]
     ;; x = read()
     [(@assignment (location dst) (@primitive 'read empty))
      (list (@call 'read_int 0) (@instruction 'movq (list (@register 'rax) dst)))]

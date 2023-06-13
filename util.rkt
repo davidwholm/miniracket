@@ -4,14 +4,17 @@
 
 (provide until)
 
-(require syntax/parse/define)
+(require (for-syntax syntax/parse))
 
-(define-syntax-parse-rule (until cnd:expr (~optional (~seq #:result result:expr))
-                                 body:expr ...+)
-  (let loop ()
-    (cond
-      [cnd
-       body ...
-       (loop)]
-      [else
-       (~? result (void))])))
+(define-syntax (until stx)
+  (syntax-parse stx
+    [(_ cnd:expr (~optional (~seq #:result result:expr))
+        body:expr ...+)
+     #'(let loop ()
+         (cond
+           [(not cnd)
+            body ...
+            (loop)]
+           [else
+            (~? result (void))]))]))
+

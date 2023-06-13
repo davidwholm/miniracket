@@ -13,12 +13,12 @@
          "location.rkt"
          graph)
 
+;; collect-conflicts : instruction -> ((list (or @variable @register)) -> (list (pair (or @variable @register) (or @variable @register))))
+
 ;; take an instruction and return a function that applied to a set of
 ;; live-after locations evaluates to a list of conflicting locations
 ;; in the form of edge descriptions; if a and b conflict, (list a b)
 ;; resides in the output list
-
-;; collect-conflicts : instruction -> ((listof (or variable register)) -> (listof (pairof (or variable register) (or variable register))))
 (define (collect-conflicts instruction)
   (match instruction
     [(@instruction 'movq (list src dst))
@@ -46,8 +46,9 @@
                    #:when conflicts?)
          (list dst v)))]))
 
+;; build-conflicts : (list instruction) -> (list (set (or @variable @register)) -> (list (list (or @variable @register))
+
 ;; iterate a list of instructions and a list of live sets, and produce a list of conflict specifications, of the form (list a b) if location a and b are in conflict
-;; build-conflicts : (listof instruction) -> (listof (setof (or variable register)) -> (listof (listof (or variable register)) 
 (define (build-conflicts instructions live)
   (for/fold ([conflicts empty]
              [live live]
@@ -58,9 +59,9 @@
     (values (append conflicts^ conflicts)
             (list* after live*))))
 
-;; build-graph : (listof instruction)
-;;            -> (listof (setof (or variable register)))
-;;            -> (graphof 'undirected (or variable register) (or variable register))
+;; build-graph : (list instruction)
+;;            -> (list (set (or @variable @register)))
+;;            -> (undirected-graph (or @variable @register) (or @variable @register))
 (define (build-graph instructions live)
   (define conflicting-edges (build-conflicts instructions live))
   (undirected-graph conflicting-edges))

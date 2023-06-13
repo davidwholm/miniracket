@@ -11,13 +11,13 @@
 (require "ast.rkt"
          "location.rkt")
 
+;; uncover-live* : (list instruction) -> (list (set (or @variable @register)))
+
 ;; live-after(n) = ∅
 ;; live-after(k) = live-before(k + 1)
 ;; live-before(k) = (live-after(k) – W(k)) ∪ R(k)
 
 ;; compute the list of sets of live variables at (between) any given program point
-
-;; uncover-live* : (listof instruction) -> (listof (setof (variable | register)))
 (define (uncover-live* instructions label->live)
   (match instructions
     [(== empty)

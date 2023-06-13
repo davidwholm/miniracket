@@ -13,14 +13,18 @@
          "util.rkt"
          graph)
 
-;; take an interference graph and color it, and return a dictionary
-;; mapping variables and registers to colors (registers will be
-;; trivially mapped to the color corresponding to themselves)
 
+;; registers/colors : (dict @register integer)
+
+;; all registers with their corresponding colors
 (define registers/colors (for/hash ([register '(r15 r11 rbp rsp rax rcx rdx rsi rdi r8 r9 r10 rbx r12 r13 r14)]
                                     [color (in-range -5 11)])
                            (values (@register register) color)))
 
+;; select-color : (list integer) -> integer
+
+;; given a list of already taken colors, calculate the lowest
+;; available color
 (define (select-color taken-colors)
   (define available-register-colors (set-subtract (range 11) taken-colors))
   (cond
@@ -32,22 +36,35 @@
     [else
      (apply min available-register-colors)]))
 
+;; get-neighboring-colors : (undirected-graph (or @register @variable) (or @variable @register)) -> (dict @variable integer) -> (or @register @variable) -> (list integer)
+
+;; compute the list of neighboring colors
 (define (get-neighboring-colors graph colors location)
   (for/list ([neighbor (in-neighbors graph location)]
              #:when (dict-has-key? colors neighbor))
     (dict-ref colors neighbor)))
 
+;; degree-of-saturation : (undirected-graph (or @register @variable) (or @variable @register)) -> (dict @variable integer) -> (or @register @variable) -> integer
+
 (define (degree-of-saturation graph colors location)
   (define neighboring-colors (get-neighboring-colors graph colors location))
   (length (remove-duplicates neighboring-colors)))
 
+;; make-worklist : (undirected-graph (or @register @variable) (or @variable @register)) -> (dict @variable integer) -> (priority-queue variable)
+
+;; create a priority queue which determines priority based on the
+;; maximum degree of saturation
 (define (make-worklist graph colors)
   (define (<=? loc-a loc-b)
     (>= (degree-of-saturation graph colors loc-a)
         (degree-of-saturation graph colors loc-b)))
   (make-pqueue <=?))
 
-;; color-graph : (graphof undirected (or variable register) (or variable register)) -> (dictof (or variable register) integer)
+;; color-graph : (undirected-graph (or @variable @register) (or @variable @register)) -> (dict @variable integer)
+
+;; take an interference graph and color it, and return a dictionary
+;; mapping variables to colors
+
 (define (color-graph graph)
   (define colors (make-hash))
   (define handles (make-hash))
@@ -64,23 +81,30 @@
     (dict-set! handles vertex handle))
   ;; process the worklist until all variables are colored
   (until (zero? (pqueue-count worklist)) #:result colors
-    (define next (pqueue-pop! worklist))
-    (define next-color (select-color (get-neighboring-colors graph colors next)))
-    (dict-set! colors next next-color)
-    (for ([neighbor (in-neighbors graph next)]
-          #:when (@variable? neighbor)
-          #:do [(define handle (dict-ref handles neighbor))])
-      (pqueue-decrease-key! worklist handle))))
+         (define next (pqueue-pop! worklist))
+         (define next-color (select-color (get-neighboring-colors graph colors next)))
+         (displayln (format "Assigning ~v to ~v" next-color next))
+         (dict-set! colors next next-color)
+         (for ([neighbor (in-neighbors graph next)]
+               #:when (@variable? neighbor)
+               #:do [(define handle (dict-ref handles neighbor))])
+           (pqueue-decrease-key! worklist handle))))
 
-;; take a dictionary mapping variables and registers to integers, and
-;; return a dictionary mapping variable names to locations, either
-;; registers or stack locations
+;; registers/allocatable : (vector @register)
 
+;; registers available for allocation
 (define registers/allocatable (for/vector ([register '(rcx rdx rsi rdi r8 r9 r10 rbx r12 r13 r14)])
                                 (@register register)))
 
+;; k : integer
+
+;; number of available registers
 (define k (vector-length registers/allocatable))
 
+;; allocate-color : integer -> (or @register @dereference)
+
+;; choose a location corresponding to a color, either a register or a
+;; stack location
 (define (allocate-color color)
   (cond
     [(< color k)
@@ -90,7 +114,11 @@
      (define offset*int-size (* offset 8))
      (@dereference 'rsp (- offset*int-size))]))
 
-;; allocate-variables : (dictof (or variable register) integer) -> (dictof symbol -> (or register dereference))
+;; allocate-variables : (dict @variable integer) -> (dict @variable (or @register @dereference))
+
+;; take a dictionary mapping variables and registers to integers, and
+;; return a dictionary mapping variable names to locations, either
+;; registers or stack locations
 (define (allocate-variables colors)
   (for/fold ([allocated empty])
             ([(location color) (in-dict colors)]
@@ -104,3 +132,28 @@
      (define colors (color-graph conflicts))
      (define locations (allocate-variables colors))
      (@program (dict-set info 'locations locations) body)]))
+
+(module+ test
+  (require rackunit)
+
+  (test-case "Selecting a color for a variable with no saturation selects 0"
+    (check-equal? (select-color empty)
+                  0))
+
+  (test-case "Selecting a color for a variable with no registers left to choose, selects one more than the maximum color"
+    (define taken (range 11))
+    (define expected (add1 (apply max taken)))
+    (check-equal? (select-color taken)
+                  expected))
+
+  (test-case "Selecting a color for a variable with colors taken in a lower and upper range with a gap in the middle chooses the first (lowest available color) in the middle"
+    (define expected 5)
+    (define taken (append (range 0 expected) (range (+ expected 2) 11)))
+    (check-equal? (select-color taken)
+                  expected))
+
+    (test-case "Selecting a color for a variable with colors taken in a lower and upper range with a gap of one in the middle chooses the color in the middle"
+    (define expected 5)
+    (define taken (append (range 0 expected) (range (add1 expected) 11)))
+    (check-equal? (select-color taken)
+                  expected)))

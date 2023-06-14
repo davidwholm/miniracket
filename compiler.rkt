@@ -12,7 +12,8 @@
          "explicate-control.rkt"
          "select-instructions.rkt"
          "uncover-live.rkt"
-         "assign-homes.rkt"
+         "build-interference.rkt"
+         "allocate-registers.rkt"
          "patch-instructions.rkt"
          "prelude-and-conclusion.rkt"
          "print-x86.rkt"
@@ -28,17 +29,8 @@
       explicate-control
       select-instructions
       uncover-live
-      ;; assign-homes
-      ;; patch-instructions
-      ;; prelude-and-conclusion
-      ;; print-x86
-      ))
-
-(module+ test
-  (define compiled (compile '(let ([v 1])
-                               (let ([w 42])
-                                 (let ([x (+ v 7)])
-                                   (let ([y x])
-                                     (let ([z (+ x w)])
-                                       (+ z (- y y)))))))))
-  compiled)
+      build-interference
+      allocate-registers
+      patch-instructions
+      prelude-and-conclusion
+      print-x86))

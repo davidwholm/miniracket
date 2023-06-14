@@ -2,9 +2,11 @@
 
 ;; the module implements the allocation of variables to registers
 
-(provide ;; assigns to each variable a register if possible, or
-         ;; spills it onto the stack otherwise; the assigned
-         ;; locations are stored in the info field under 'locations
+(provide ;; assigns to each variable a register if possible, or spills
+         ;; it onto the stack otherwise; the assigned locations are
+         ;; stored in the info field under 'locations, and each
+         ;; variable occurrence in the program is replaced with its
+         ;; assigned location
          (contract-out [allocate-registers (-> @program? @program?)]))
 
 (require "ast.rkt"
@@ -118,13 +120,27 @@
   (for/fold ([allocated empty]) ([(location color) (in-dict colors)] #:when (@variable? location))
     (dict-set allocated location (allocate-color color))))
 
+;; replace-variables/homes : (dict @variable (or @register @dereference)) ->  instruction -> instruction
+
+(define ((replace-variables/locations homes) instruction)
+  (match instruction
+    [(@instruction op args)
+     (define args/homes
+       (for/list ([arg args])
+         (match arg
+           [(@variable _) (dict-ref homes arg)]
+           [_ arg])))
+     (@instruction op args/homes)]
+    [instruction/no-variables instruction/no-variables]))
+
 (define (allocate-registers program)
   (match program
     [(@program info body)
      (define conflicts (dict-ref info 'conflicts))
      (define colors (color-graph conflicts))
      (define locations (allocate-variables colors))
-     (@program (dict-set info 'locations locations) body)]))
+     (define body/assigned (map (replace-variables/locations locations) body))
+     (@program (dict-set info 'locations locations) body/assigned)]))
 
 (module+ test
   (require rackunit)

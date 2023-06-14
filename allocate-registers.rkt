@@ -23,12 +23,24 @@
              [color (in-range -5 11)])
     (values (@register register) color)))
 
+;; registers/allocatable : (vector @register)
+
+;; registers available for allocation
+(define registers/allocatable
+  (for/vector ([register '(rcx rdx rsi rdi r8 r9 r10 rbx r12 r13 r14)])
+    (@register register)))
+
+;; k : integer
+
+;; number of available registers
+(define k (vector-length registers/allocatable))
+
 ;; select-color : (list integer) -> integer
 
 ;; given a list of already taken colors, calculate the lowest
 ;; available color
 (define (select-color taken-colors)
-  (define available-register-colors (set-subtract (range 11) taken-colors))
+  (define available-register-colors (set-subtract (range k) taken-colors))
   (cond
     [(empty? available-register-colors)
      (define highest-color (if (empty? taken-colors) -1 (apply max taken-colors)))
@@ -87,17 +99,6 @@
                #:do [(define handle (dict-ref handles neighbor))])
            (pqueue-decrease-key! worklist handle))))
 
-;; registers/allocatable : (vector @register)
-
-;; registers available for allocation
-(define registers/allocatable
-  (for/vector ([register '(rcx rdx rsi rdi r8 r9 r10 rbx r12 r13 r14)])
-    (@register register)))
-
-;; k : integer
-
-;; number of available registers
-(define k (vector-length registers/allocatable))
 
 ;; allocate-color : integer -> (or @register @dereference)
 
@@ -170,16 +171,16 @@
     (check-equal? (select-color empty) 0))
 
   (test-case "Selecting a color for a variable with no registers left to choose, selects one more than the maximum color"
-    (define taken (range 11))
+    (define taken (range k))
     (define expected (add1 (apply max taken)))
     (check-equal? (select-color taken) expected))
 
   (test-case "Selecting a color for a variable with colors taken in a lower and upper range with a gap in the middle chooses the first (lowest available color) in the middle"
     (define expected 5)
-    (define taken (append (range 0 expected) (range (+ expected 2) 11)))
+    (define taken (append (range 0 expected) (range (+ expected 2) k)))
     (check-equal? (select-color taken) expected))
 
   (test-case "Selecting a color for a variable with colors taken in a lower and upper range with a gap of one in the middle chooses the color in the middle"
     (define expected 5)
-    (define taken (append (range 0 expected) (range (add1 expected) 11)))
+    (define taken (append (range 0 expected) (range (add1 expected) k)))
     (check-equal? (select-color taken) expected)))

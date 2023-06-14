@@ -26,7 +26,7 @@
                                 (@instruction 'popq used)))
   (define restore-rbp (@instruction 'popq (list (@register 'rbp))))
   (define return (@instruction 'retq empty))
-  (list adjust-rsp restore-rbp return))
+  `(,adjust-rsp ,@restore-used-callee ,restore-rbp ,return))
 
 ;; align-stack : integer -> integer
 

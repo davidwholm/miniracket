@@ -12,6 +12,7 @@
 (require "ast.rkt"
          "priority-queue.rkt"
          "util.rkt"
+         "location.rkt"
          graph)
 
 ;; registers/colors : (dict @register integer)
@@ -80,7 +81,6 @@
          #:result colors
          (define next (pqueue-pop! worklist))
          (define next-color (select-color (get-neighboring-colors graph colors next)))
-         (displayln (format "Assigning ~v to ~v" next-color next))
          (dict-set! colors next next-color)
          (for ([neighbor (in-neighbors graph next)]
                #:when (@variable? neighbor)
@@ -133,6 +133,21 @@
      (@instruction op args/homes)]
     [instruction/no-variables instruction/no-variables]))
 
+;; collect-used-callees : (list (or @register @dereference)) -> (list @register)
+
+(define (collect-used-callees locations)
+  (define (callee? location)
+    (and (@register? location)
+         (member location callee-saved-registers)))
+  (filter callee? locations))
+
+;; collect-spilled : (list (or @register @dereference)) -> (list @dereference)
+
+(define (collect-spilled locations)
+  (define (spilled? location)
+    (@dereference? location))
+  (filter spilled? locations))
+
 (define (allocate-registers program)
   (match program
     [(@program info body)
@@ -140,7 +155,13 @@
      (define colors (color-graph conflicts))
      (define locations (allocate-variables colors))
      (define body/assigned (map (replace-variables/locations locations) body))
-     (@program (dict-set info 'locations locations) body/assigned)]))
+     (define used-callee (collect-used-callees locations))
+     (define spilled (collect-spilled locations))
+     (define info* (dict-set* info
+                              'locations locations
+                              'spilled spilled
+                              'used-callee used-callee))
+     (@program info* body/assigned)]))
 
 (module+ test
   (require rackunit)

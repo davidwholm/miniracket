@@ -16,7 +16,7 @@
 (define (immediate-too-large? n)
   (> n immediate-limit))
 
-;; patch-instruction : instruction -> (listof instruction)
+;; patch-instruction : instruction -> (list instruction)
 (define (patch-instruction instruction)
   (match instruction
     [(or (@instruction op (list (and op1 (@dereference _ _)) (and op2 (@dereference _ _))))
@@ -27,6 +27,23 @@
            (@instruction op (list (@register 'rax) op2)))]
     [ok-instruction (list ok-instruction)]))
 
+;; trivial-move? : instruction -> bool
+
+(define (trivial-move? instruction)
+  (match instruction
+    [(@instruction 'movq (list arg arg))
+     #t]
+    [_ #f]))
+
+;; optimize-instructions : (list instruction) -> (list instruction)
+(define (optimize-instructions instructions)
+  (for/list ([instruction instructions]
+             #:when (not (trivial-move? instruction)))
+    instruction))
+
 (define (patch-instructions program)
   (match program
-    [(@program info body) (@program info (flatten (map patch-instruction body)))]))
+    [(@program info body)
+     (define patched (flatten (map patch-instruction body)))
+    (define optimized (optimize-instructions patched))
+    (@program info optimized)]))

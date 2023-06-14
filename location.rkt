@@ -6,6 +6,7 @@
 
 (provide location
          operand
+         callee-saved-registers
          (contract-out
           ;; computes the set of locations an instruction reads from
           [read-set (-> (or/c @jump? @instruction? @call?) (set/c (or/c @variable? @register?)))]

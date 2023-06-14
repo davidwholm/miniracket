@@ -3,11 +3,12 @@
 ;; the module implements the flattening of the l-var abstract syntax
 ;; tree into a linear sequence of c-var statements
 
-(provide ;; flattens the body of program into a sequence of c-var statements
-         (contract-out [explicate-control (-> @program? @program?)]))
+;; flattens the body of program into a sequence of c-var statements
+(provide (contract-out [explicate-control (-> @program? @program?)]))
 
 (require "ast.rkt")
 
+;; explicate-assign : symbol -> expression -> tail -> tail
 (define (explicate-assign var rhs cont)
   (match rhs
     [(or (@variable _) (@integer _) (@primitive _ _))
@@ -17,6 +18,7 @@
      (define cont^ (explicate-assign var body^ cont))
      (explicate-assign var^ rhs^ cont^)]))
 
+;; explicate-tail : expression -> tail
 (define (explicate-tail expr)
   (match expr
     [(or (@variable _) (@integer _) (@primitive _ _)) (@return expr)]

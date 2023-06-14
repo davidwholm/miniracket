@@ -3,10 +3,11 @@
 ;; the module implements the selection of instructions from a given
 ;; sequence of c-var statement
 
-(provide ;; selects corresponding instructions for the c-var statements
-         (contract-out [select-instructions (-> @program? @program?)]))
+;; selects corresponding instructions for the c-var statements
+(provide (contract-out [select-instructions (-> @program? @program?)]))
 
 (require "ast.rkt"
+         "location.rkt"
          (for-syntax syntax/parse))
 
 (define (select-operand operand)
@@ -14,20 +15,19 @@
     [(@integer n) (@immediate n)]
     [(@variable x) (@variable x)]))
 
-(define-match-expander location
-  (syntax-parser
-    [(_ pattern ...) #'(and (or (@register _) (@variable _)) pattern ...)]))
-
-(define-match-expander operand
-  (syntax-parser
-    [(_ pattern ...) #'(and (or (@variable _) (@integer _)) pattern ...)]))
-
 (define (select-stmt stmt)
   (match stmt
     ;; x = y | x = 23
     [(@assignment (location dst) (operand op))
      (define src (select-operand op))
      (list (@instruction 'movq (list src dst)))]
+    ;; x = - x
+    [(@assignment (location dst) (@primitive '- (list (location dst))))
+     (list (@instruction 'negq (list dst)))]
+    ;; x = - y
+    [(@assignment (location dst) (@primitive '- (list op)))
+     (define src (select-operand op))
+     (list (@instruction 'movq (list src dst)) (@instruction 'negq (list dst)))]
     ;; x = read()
     [(@assignment (location dst) (@primitive 'read empty))
      (list (@call 'read_int 0) (@instruction 'movq (list (@register 'rax) dst)))]

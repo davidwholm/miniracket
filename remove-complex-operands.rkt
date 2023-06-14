@@ -9,12 +9,13 @@
 ;; @variable nodes) are lifted into the right-hand side of a @let node
 ;; assigned to temporary variables
 
-(provide ;; removes all complex operands and replaces them with
-         ;; temporary variables in the body of the program
-         (contract-out [remove-complex-operands (-> @program? @program?)]))
+;; removes all complex operands and replaces them with
+;; temporary variables in the body of the program
+(provide (contract-out [remove-complex-operands (-> @program? @program?)]))
 
 (require "ast.rkt")
 
+;; collect-atoms/temporaries : (list expression) -> (values (list atom) (dict symbol complex))
 (define (collect-atoms/temporaries exprs)
   (for/fold ([atoms empty]
              [temporaries empty]
@@ -23,6 +24,7 @@
     (define-values (atom^ temporaries^) (simplify expr))
     (values (cons atom^ atoms) (append temporaries^ temporaries))))
 
+;; simplify : expression -> (values atom (dict symbol complex))
 (define (simplify expr)
   (match expr
     [(or (@integer _) (@variable _)) (values expr empty)]
@@ -38,6 +40,7 @@
      (define complex (@let var simplified-rhs simplified-body))
      (values (@variable tmp) (dict-set empty tmp complex))]))
 
+;; remove-complex-operands* : expression -> expression
 (define (remove-complex-operands* expr)
   (match expr
     [(or (@integer _) (@variable _)) expr]

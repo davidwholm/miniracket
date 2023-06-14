@@ -1,6 +1,6 @@
 # miniracket
 
-A compiler for the language of the first chapter in [Essentials of Compilation](https://mitpress.mit.edu/9780262047760/essentials-of-compilation/) by Jeremy G. Siek.
+Compiler(s) built by working through [Essentials of Compilation](https://mitpress.mit.edu/9780262047760/essentials-of-compilation/) by Jeremy G. Siek.
 
 ## Language Description
 
@@ -22,7 +22,9 @@ The compiler has the following passes:
 - `type-check`, type checks the program and associates types with all variables
 - `explicate-control`, flattens the AST into a linear sequence of C-like statements
 - `select-instructions`, selects X86 instructions based on said C-like statements
-- `assign-homes`, assigns to each variable a stack location and replaces the corresponding variable occurrences with dereferences
+- `uncover-live`, performs liveness analysis on the program variables
+- `build-interference`, builds an interference graph based on the liveness analysis
+- `allocate-registers`, uses graph coloring to assign registers to variables when possible and spills them to the stack otherwise
 - `patch-instructions`, makes sure that all instructions are valid X86 (at most one memory reference per instruction, etc.)
 - `prelude-and-conclusion`, generates necessary prelude and conclusion to set up for the main code (stashing `rbp`, adjusting `rsp` etc.)
 - `print-x86`, takes the program and translates it into a string of valid X86 code, ready to be assembled

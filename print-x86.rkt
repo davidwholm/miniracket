@@ -2,8 +2,8 @@
 
 ;; the module implements the conversion from the X86 ast to concrete syntax in form of a string
 
-(provide ;; takes the program, prelude and conclusion and generates a string of valid X86 code
-         (contract-out [print-x86 (-> @program? string?)]))
+;; takes the program, prelude and conclusion and generates a string of valid X86 code
+(provide (contract-out [print-x86 (-> @program? string?)]))
 
 (require "ast.rkt")
 

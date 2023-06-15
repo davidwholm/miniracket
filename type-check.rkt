@@ -32,8 +32,6 @@
     (<= ,(function-type '(Int Int) 'Bool))
     (> ,(function-type '(Int Int) 'Bool))
     (>= ,(function-type '(Int Int) 'Bool))
-    (and ,(function-type '(Bool Bool) 'Bool))
-    (or ,(function-type '(Bool Bool) 'Bool))
     (not ,(function-type '(Bool) 'Bool))))
 
 ;; check-type-equal? : symbol -> symbol -> (or void error)

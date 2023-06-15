@@ -6,6 +6,7 @@
          (contract-out [compile (-> any/c any/c)]))
 
 (require "parse.rkt"
+         "shrink.rkt"
          "uniquify.rkt"
          "remove-complex-operands.rkt"
          "type-check.rkt"
@@ -23,6 +24,7 @@
 (define (compile sexp)
   (~> sexp
       parse
+      shrink
       uniquify
       remove-complex-operands
       type-check

@@ -6,10 +6,11 @@ Compiler(s) built by working through [Essentials of Compilation](https://mitpres
 
 ```
 program         := expr
-expr            := integer | identifier | let | primitive
+expr            := integer | boolean | identifier | let | if | primitive
 let             := (let ((identifier expr)) expr)
+if              := (if expr expr expr)
 primitive       := (primitive-op expr*)
-primitive-op    := + | - | read
+primitive-op    := + | - | read | eq? | < | <= | > | >= | and | or | not
 ```
 
 ## Passes

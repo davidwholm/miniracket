@@ -5,7 +5,6 @@
 ;; instructions
 
 (provide location
-         operand
          callee-saved-registers
          (contract-out
           ;; computes the set of locations an instruction reads from
@@ -18,11 +17,8 @@
 
 (define-match-expander location
   (syntax-parser
-    [(_ pattern ...) #'(and (or (@register _) (@variable _)) pattern ...)]))
-
-(define-match-expander operand
-  (syntax-parser
-    [(_ pattern ...) #'(and (or (@variable _) (@integer _)) pattern ...)]))
+    [(_ pattern ...)
+     #'(and (or (@register _) (@variable _)) pattern ...)]))
 
 ;; list of callee saved registers, that is, registers that the callee
 ;; has the responsibility of stashing away if being used

@@ -22,8 +22,11 @@
           [struct @assignment ((var any/c) (val any/c))]
           ;; x86-var
           [struct @register ((name symbol?))]
+          [struct @byteregister ((name symbol?))]
           [struct @dereference ((reg symbol?) (offset integer?))]
           [struct @jump ((label symbol?))]
+          [struct @jumpif ((cc symbol?)
+                           (label symbol?))]
           [struct @instruction
                   ((op symbol?)
                    (args (listof (or/c @dereference? @variable? @register? @immediate?))))]
@@ -48,8 +51,10 @@
 
 ;; x86-var
 (struct @register (name) #:transparent)
+(struct @byteregister (name) #:transparent)
 (struct @dereference (reg offset) #:transparent)
 (struct @jump (label) #:transparent)
+(struct @jumpif (cc label) #:transparent)
 (struct @instruction (op args) #:transparent)
 (struct @immediate (n) #:transparent)
 (struct @call (label arity) #:transparent)

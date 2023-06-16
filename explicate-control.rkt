@@ -12,6 +12,16 @@
 
 (require "ast.rkt")
 
+;; merge-blocks : (list (cons label statement)) ... -> (list (cons label statement))
+
+;; take a variadic amount of blocks and merge them, removing any
+;; entries with duplicate keys
+
+(define (merge-blocks . blocks)
+  (define merged-blocks (apply append blocks))
+  (define merged-blocks/no-dups (remove-duplicates merged-blocks #:key car))
+  merged-blocks/no-dups)
+
 (struct explicated (tail blocks) #:transparent)
 
 ;; explicate-assign : symbol -> expression -> tail -> explicated
@@ -31,12 +41,12 @@
      ;; (explicate-assign x (if #t 23 10) (return (+ x 10)) blocks)
      
      ;; goto cont-label * (cont-label => (return (+ x 10)))
-     (match-define (explicated cont^ blocks^) (create-block cont blocks))
+     (match-define (explicated goto/cont blocks/cont) (create-block cont blocks))
      ;; (assign x 23), (goto cont-label) * (cont-label => (return (+ x 10)))
-     (match-define (explicated assign/thn blocks/thn) (explicate-assign var thn cont^ blocks^))
+     (match-define (explicated assign/thn blocks/thn) (explicate-assign var thn goto/cont blocks))
      ;; (assign x 10), (goto cont-label) * (cont-label => (return (+ x 10)))
-     (match-define (explicated assign/els blocks/els) (explicate-assign var els cont^ blocks/thn))
-     (explicate-pred cnd assign/thn assign/els blocks/els)]
+     (match-define (explicated assign/els blocks/els) (explicate-assign var els goto/cont blocks))
+     (explicate-pred cnd assign/thn assign/els (merge-blocks blocks/cont blocks/thn blocks/els))]
     [(@let var^ rhs^ body^)
      (define cont^ (explicate-assign var body^ cont))
      (explicate-assign var^ rhs^ cont^)]))
@@ -67,14 +77,14 @@
      ;;                 (if #t (goto 42-label) (goto 24-label))
      ;;                 (if #f (goto 42-label) (goto 24-label))
      ;;                 (42-label => (return 42), 24-label => (return 24)))
-     (explicate-pred cnd^ if/thn^ if/els^ (append blocks/thn blocks/els blocks/thn^ blocks/els^))]
+     (explicate-pred cnd^ if/thn^ if/els^ (merge-blocks blocks/thn blocks/els blocks/thn^ blocks/els^))]
     [(@let var rhs body)
      ;; (explicate-pred (let ([x 23]) (eq? x 23)) (return 10) (return 20))
      ;; (if (eq? x 23) (goto 10-label) (goto 20-label)) * (10-label => (return 10), 20-label => (return 20))
      (match-define (explicated if/body blocks/body) (explicate-pred body thn els blocks))
      ;; (assign x 23), (if (eq? x 23) (goto 10-label) (goto 20-label)) * ...
      (match-define (explicated assign/var+rhs/if blocks/var+rhs/if) (explicate-assign var rhs if/body blocks))
-     (explicated assign/var+rhs/if (append blocks/body blocks/var+rhs/if))]
+     (explicated assign/var+rhs/if (merge-blocks blocks/body blocks/var+rhs/if))]
     [(or (@primitive _ _)
          (@variable _))
      ;; (if (and #t #f) (return (+ 10 20)) (return (+ 30 40)))
@@ -83,7 +93,7 @@
      ;; (goto els-label) * (els-label => (return (+ 30 40)))
      (match-define (explicated goto/els blocks/els) (create-block els blocks))
      (explicated (@if cnd goto/thn goto/els)
-                 (append blocks/thn blocks/els))]
+                 (merge-blocks blocks/thn blocks/els))]
     [(@boolean b) ; constant booleans as conditionals simply discard
                   ; the if expression and keep the then branch if it
                   ; is true, or the else branch otherwise
@@ -113,16 +123,17 @@
     [(@if cnd thn els)
      (match-define (explicated tail/thn blocks/thn) (explicate-tail thn blocks))
      (match-define (explicated tail/els blocks/els) (explicate-tail els blocks))
-     (explicate-pred cnd tail/thn tail/els (append blocks/thn blocks/els))]
+     (explicate-pred cnd tail/thn tail/els (merge-blocks blocks/thn blocks/els))]
     [(@let var rhs body)
      (match-define (explicated cont blocks/body) (explicate-tail body blocks))
-     (explicate-assign var rhs cont (append blocks/body blocks))]))
+     (explicate-assign var rhs cont (merge-blocks blocks/body blocks))]))
 
 (define (explicate-control program)
   (match program
     [(@program info body)
      (match-define (explicated tail blocks) (explicate-tail body empty))
-     (@program (dict-set info 'blocks blocks) tail)]))
+     (match-define (explicated (@goto main) blocks/tail) (create-block tail blocks))
+     (@program (dict-set info 'main main) blocks/tail)]))
 
 #;(module+ test
   (require rackunit)

@@ -48,8 +48,8 @@
      (match-define (explicated assign/els blocks/els) (explicate-assign var els goto/cont blocks))
      (explicate-pred cnd assign/thn assign/els (merge-blocks blocks/cont blocks/thn blocks/els))]
     [(@let var^ rhs^ body^)
-     (define cont^ (explicate-assign var body^ cont))
-     (explicate-assign var^ rhs^ cont^)]))
+     (match-define (explicated assign/var+body^ blocks/assign/var+body^) (explicate-assign var body^ cont))
+     (explicate-assign var^ rhs^ assign/var+body^ blocks/assign/var+body^)]))
 
 ;; explicate-pred : expression -> tail -> tail -> explicated
 

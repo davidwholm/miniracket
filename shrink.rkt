@@ -29,11 +29,8 @@
      (@if (shrink-expr cnd) (shrink-expr thn) (shrink-expr els))]
     [(@let var rhs body)
      (@let var (shrink-expr rhs) (shrink-expr body))]
-    [(and non-shrinkable
-          (or (@variable _)
-              (@integer _)
-              (@boolean _)))
-     non-shrinkable]))
+    [(or (@variable _) (@integer _) (@boolean _))
+     expr]))
 
 (define (shrink program)
   (match program

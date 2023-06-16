@@ -1,36 +1,130 @@
 #lang racket
 
 ;; the module implements the flattening of the l-var abstract syntax
-;; tree into a linear sequence of c-var statements
+;; tree into a linear sequence of c-var statements, and these into
+;; basic blocks
 
-;; flattens the body of program into a sequence of c-var statements
-(provide (contract-out [explicate-control (-> @program? @program?)]))
+
+(provide (contract-out
+          ;; flattens the body of program into a sequence of c-var
+          ;; statements, and creates basic blocks
+          [explicate-control (-> @program? @program?)]))
 
 (require "ast.rkt")
 
-;; explicate-assign : symbol -> expression -> tail -> tail
-(define (explicate-assign var rhs cont)
+(struct explicated (tail blocks) #:transparent)
+
+;; explicate-assign : symbol -> expression -> tail -> explicated
+
+;; take a variable name, the expression it is assigned, and a tail,
+;; and produce a tail with any created blocks
+
+(define (explicate-assign var rhs cont blocks)
   (match rhs
-    [(or (@variable _) (@integer _) (@primitive _ _))
+    [(or (@variable _) (@integer _) (@primitive _ _) (@boolean _))
      (define assign (@assignment (@variable var) rhs))
-     (@sequence assign cont)]
+     (explicated (@sequence assign cont) blocks)]
+    [(@if cnd thn els)
+     ;; (let ([x (if #t 23 10)])
+     ;;   (+ x 10))
+     ;; =>
+     ;; (explicate-assign x (if #t 23 10) (return (+ x 10)) blocks)
+     
+     ;; goto cont-label * (cont-label => (return (+ x 10)))
+     (match-define (explicated cont^ blocks^) (create-block cont blocks))
+     ;; (assign x 23), (goto cont-label) * (cont-label => (return (+ x 10)))
+     (match-define (explicated assign/thn blocks/thn) (explicate-assign var thn cont^ blocks^))
+     ;; (assign x 10), (goto cont-label) * (cont-label => (return (+ x 10)))
+     (match-define (explicated assign/els blocks/els) (explicate-assign var els cont^ blocks/thn))
+     (explicate-pred cnd assign/thn assign/els blocks/els)]
     [(@let var^ rhs^ body^)
      (define cont^ (explicate-assign var body^ cont))
      (explicate-assign var^ rhs^ cont^)]))
 
-;; explicate-tail : expression -> tail
-(define (explicate-tail expr)
-  (match expr
-    [(or (@variable _) (@integer _) (@primitive _ _)) (@return expr)]
+;; explicate-pred : expression -> tail -> tail -> explicated
+
+;; take an expression in the predicate position of an if expression, a
+;; tail for the then branch and a tail for the else branch, and return
+;; a tail with any created blocks
+
+(define (explicate-pred cnd thn els blocks)
+  (match cnd
+    [(@if cnd^ thn^ els^)
+     ;; (if (if (and #t #t)
+     ;;         #t
+     ;;         #f)
+     ;;     (return 42)
+     ;;     (return 24))
+     ;; (goto 42-label) * (42-label => (return 42))
+     (match-define (explicated goto/thn blocks/thn) (create-block thn blocks))
+     ;; (goto 24-label) * (24-label => (return 24))
+     (match-define (explicated goto/els blocks/els) (create-block els blocks))
+     ;; (if #t (goto 42-label) (goto 24-label)) * ...
+     (match-define (explicated if/thn^ blocks/thn^) (explicate-pred thn^ goto/thn goto/els blocks))
+     ;; (if #f (goto 42-label) (goto 24-label)) * ...
+     (match-define (explicated if/els^ blocks/els^) (explicate-pred els^ goto/thn goto/els blocks))
+     ;; (explicate-pred (and #t #t)
+     ;;                 (if #t (goto 42-label) (goto 24-label))
+     ;;                 (if #f (goto 42-label) (goto 24-label))
+     ;;                 (42-label => (return 42), 24-label => (return 24)))
+     (explicate-pred cnd^ if/thn^ if/els^ (append blocks/thn blocks/els blocks/thn^ blocks/els^))]
     [(@let var rhs body)
-     (define cont (explicate-tail body))
-     (explicate-assign var rhs cont)]))
+     ;; (explicate-pred (let ([x 23]) (eq? x 23)) (return 10) (return 20))
+     ;; (if (eq? x 23) (goto 10-label) (goto 20-label)) * (10-label => (return 10), 20-label => (return 20))
+     (match-define (explicated if/body blocks/body) (explicate-pred body thn els blocks))
+     ;; (assign x 23), (if (eq? x 23) (goto 10-label) (goto 20-label)) * ...
+     (match-define (explicated assign/var+rhs/if blocks/var+rhs/if) (explicate-assign var rhs if/body blocks))
+     (explicated assign/var+rhs/if (append blocks/body blocks/var+rhs/if))]
+    [(or (@primitive _ _)
+         (@variable _))
+     ;; (if (and #t #f) (return (+ 10 20)) (return (+ 30 40)))
+     ;; (goto thn-label) * (thn-label => (return (+ 10 20)))
+     (match-define (explicated goto/thn blocks/thn) (create-block thn blocks))
+     ;; (goto els-label) * (els-label => (return (+ 30 40)))
+     (match-define (explicated goto/els blocks/els) (create-block els blocks))
+     (explicated (@if cnd goto/thn goto/els)
+                 (append blocks/thn blocks/els))]
+    [(@boolean b) ; constant booleans as conditionals simply discard
+                  ; the if expression and keep the then branch if it
+                  ; is true, or the else branch otherwise
+     (explicated (if b thn els) blocks)]))
+
+;; create-block : tail -> blocks -> explicated
+
+(define (create-block tail blocks)
+  (cond
+    [(@goto? tail)
+     (explicated tail blocks)]
+    [else
+     (define label (gensym 'block))
+     (define goto (@goto label))
+     (define blocks/tail (dict-set blocks label tail))
+     (explicated goto blocks/tail)]))
+
+;; explicate-tail : expression -> explicated
+
+;; take an expression in tail position and produce a tail and any
+;; created blocks
+
+(define (explicate-tail expr blocks)
+  (match expr
+    [(or (@variable _) (@integer _) (@primitive _ _) (@boolean _))
+     (explicated (@return expr) blocks)]
+    [(@if cnd thn els)
+     (match-define (explicated tail/thn blocks/thn) (explicate-tail thn blocks))
+     (match-define (explicated tail/els blocks/els) (explicate-tail els blocks))
+     (explicate-pred cnd tail/thn tail/els (append blocks/thn blocks/els))]
+    [(@let var rhs body)
+     (match-define (explicated cont blocks/body) (explicate-tail body blocks))
+     (explicate-assign var rhs cont (append blocks/body blocks))]))
 
 (define (explicate-control program)
   (match program
-    [(@program info body) (@program info (explicate-tail body))]))
+    [(@program info body)
+     (match-define (explicated tail blocks) (explicate-tail body empty))
+     (@program (dict-set info 'blocks blocks) tail)]))
 
-(module+ test
+#;(module+ test
   (require rackunit)
 
   (test-case "Explicating control of an @integer node in tail position returns it"

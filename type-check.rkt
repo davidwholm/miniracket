@@ -28,11 +28,11 @@
   `((+ . ,(function-type '(Int Int) 'Int))
     (- . ,(function-type '(Int Int) 'Int))
     (read . ,(function-type empty 'Int))
-    (< ,(function-type '(Int Int) 'Bool))
-    (<= ,(function-type '(Int Int) 'Bool))
-    (> ,(function-type '(Int Int) 'Bool))
-    (>= ,(function-type '(Int Int) 'Bool))
-    (not ,(function-type '(Bool) 'Bool))))
+    (< . ,(function-type '(Int Int) 'Bool))
+    (<= . ,(function-type '(Int Int) 'Bool))
+    (> . ,(function-type '(Int Int) 'Bool))
+    (>= . ,(function-type '(Int Int) 'Bool))
+    (not . ,(function-type '(Bool) 'Bool))))
 
 ;; check-type-equal? : symbol -> symbol -> (or void error)
 

@@ -14,8 +14,11 @@
           [struct @variable ((x symbol?))]
           [struct @boolean ((b boolean?))]
           ;; c-var
+          [struct @goto ((label symbol?))]
           [struct @return ((val any/c))]
-          [struct @sequence ((stmt @assignment?) (tail (or/c @sequence? @return?)))]
+          [struct @sequence ((stmt @assignment?) (tail (or/c @sequence?
+                                                             @return?
+                                                             @if?)))]
           [struct @assignment ((var any/c) (val any/c))]
           ;; x86-var
           [struct @register ((name symbol?))]
@@ -38,6 +41,7 @@
 (struct @boolean (b) #:transparent)
 
 ;; c-var
+(struct @goto (label) #:transparent)
 (struct @return (val) #:transparent)
 (struct @sequence (stmt tail) #:transparent)
 (struct @assignment (var val) #:transparent)

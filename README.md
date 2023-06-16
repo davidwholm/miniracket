@@ -22,7 +22,7 @@ The compiler has the following passes:
 - `uniquify`, replaces all variables with unique names to make scoping and shadowing explicit
 - `remove-complex-operands`, simplifies all operands of primitive operations to be atomic, potentially resulting in additional temporary variables
 - `type-check`, type checks the program and associates types with all variables
-- `explicate-control`, flattens the AST into a linear sequence of C-like statements
+- `explicate-control`, flattens the AST into a linear sequence of C-like statements, and groups these into basic blocks
 - `select-instructions`, selects X86 instructions based on said C-like statements
 - `uncover-live`, performs liveness analysis on the program variables
 - `build-interference`, builds an interference graph based on the liveness analysis

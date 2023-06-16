@@ -132,8 +132,8 @@
   (match program
     [(@program info body)
      (match-define (explicated tail blocks) (explicate-tail body empty))
-     (match-define (explicated (@goto main) blocks/tail) (create-block tail blocks))
-     (@program (dict-set info 'main main) blocks/tail)]))
+     (match-define (explicated (@goto entry-point) blocks/tail) (create-block tail blocks))
+     (@program (dict-set info 'entry-point entry-point) blocks/tail)]))
 
 #;(module+ test
   (require rackunit)

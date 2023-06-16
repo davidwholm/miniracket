@@ -51,7 +51,7 @@
   (match-define (@assignment (location dst) value) stmt)
   (match value
     ;; x = not x
-    [(@primitive 'not (list (location dst)))
+    [(@primitive 'not (list (== dst)))
      (list (@instruction 'xorq (list (@immediate 1) dst)))]
     ;; x = not y
     [(@primitive 'not (list (operand op)))
@@ -61,7 +61,7 @@
     [(operand op)
      (list (@instruction 'movq (list op dst)))]
     ;; x = - x
-    [(@primitive '- (list (location dst)))
+    [(@primitive '- (list (== dst)))
      (list (@instruction 'negq (list dst)))]
     ;; x = - y
     [(@primitive '- (list (operand op)))
@@ -70,31 +70,31 @@
     [(@primitive 'read empty)
      (list (@call 'read_int 0) (@instruction 'movq (list (@register 'rax) dst)))]
     ;; x = x + a | x = a + x
-    [(@primitive '+ (or (list (location dst) (operand op))
-                        (list (operand op) (location dst))))
+    [(@primitive '+ (or (list (== dst) (operand op))
+                        (list (operand op) (== dst))))
      (list (@instruction 'addq (list op dst)))]
     ;; x = a + b
     [(@primitive '+ (list (operand op1) (operand op2)))
      (list (@instruction 'movq (list op1 dst)) (@instruction 'addq (list op2 dst)))]
     ;; x = x - a
-    [(@primitive '- (list (location dst) (operand op)))
+    [(@primitive '- (list (== dst) (operand op)))
      (list (@instruction 'subq (list op dst)))]
     ;; x = a - b
     [(@primitive '- (list (operand op1) (operand op2)))
      (list (@instruction 'movq (list op1 dst)) (@instruction 'subq (list op2 dst)))]
     [(@primitive (comparator cc) (list (operand op1) (operand op2)))
      (list (@instruction 'cmpq (list op2 op1))
-           (@instruction 'set (list cc (@byteregister 'al)))
-           (@instruction 'movzbq (list (@byteregister 'al) dst)))]))
+           (@set cc (@register 'al))
+           (@instruction 'movzbq (list (@register 'al) dst)))]))
 
 (define (select-tail tail)
   (match tail
     [(@if cnd thn els)
      (select-conditional tail)]
-    [(@sequence stmt tail) (append (select-stmt stmt) (select-tail tail))]
+    [(@sequence stmt tail)
+     (append (select-stmt stmt) (select-tail tail))]
     [(@return val)
-     (define assign-val-to-rax (select-stmt (@assignment (@register 'rax) val)))
-     (append assign-val-to-rax (list (@jump 'conclusion)))]))
+     (select-stmt (@assignment (@register 'rax) val))]))
 
 (define (select-instructions program)
   (match program

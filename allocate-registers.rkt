@@ -2,12 +2,12 @@
 
 ;; the module implements the allocation of variables to registers
 
-(provide ;; assigns to each variable a register if possible, or spills
-         ;; it onto the stack otherwise; the assigned locations are
-         ;; stored in the info field under 'locations, and each
-         ;; variable occurrence in the program is replaced with its
-         ;; assigned location
-         (contract-out [allocate-registers (-> @program? @program?)]))
+;; assigns to each variable a register if possible, or spills
+;; it onto the stack otherwise; the assigned locations are
+;; stored in the info field under 'locations, and each
+;; variable occurrence in the program is replaced with its
+;; assigned location
+(provide (contract-out [allocate-registers (-> @program? @program?)]))
 
 (require "ast.rkt"
          "priority-queue.rkt"
@@ -99,7 +99,6 @@
                #:do [(define handle (dict-ref handles neighbor))])
            (pqueue-decrease-key! worklist handle))))
 
-
 ;; allocate-color : integer -> (or @register @dereference)
 
 ;; choose a location corresponding to a color, either a register or a
@@ -138,8 +137,7 @@
 
 (define (collect-used-callees locations)
   (define (callee? location)
-    (and (@register? location)
-         (member location callee-saved-registers)))
+    (and (@register? location) (member location callee-saved-registers)))
   (filter callee? locations))
 
 ;; collect-spilled : (list (or @register @dereference)) -> (list @dereference)
@@ -151,18 +149,20 @@
 
 (define (allocate-registers program)
   (match program
-    [(@program info body)
-     (define conflicts (dict-ref info 'conflicts))
-     (define colors (color-graph conflicts))
-     (define locations (allocate-variables colors))
-     (define body/assigned (map (replace-variables/locations locations) body))
-     (define used-callee (collect-used-callees locations))
-     (define spilled (collect-spilled locations))
-     (define info* (dict-set* info
-                              'locations locations
-                              'spilled spilled
-                              'used-callee used-callee))
-     (@program info* body/assigned)]))
+    [(@program info blocks)
+     (define blocks*
+       (for/fold ([blocks/allocated empty])
+                 ([(label block) (in-dict blocks)])
+         (match-define (@block block-info instructions) block)
+         (define conflicts (dict-ref block-info 'conflicts))
+         (define colors (color-graph conflicts))
+         (define locations (allocate-variables colors))
+         (define instructions/assigned (map (replace-variables/locations locations) instructions))
+         (define used-callee (collect-used-callees locations))
+         (define spilled (collect-spilled locations))
+         (define info* (dict-set* block-info 'locations locations 'spilled spilled 'used-callee used-callee))
+         (dict-set blocks/allocated label (@block info* instructions/assigned))))
+     (@program info blocks*)]))
 
 (module+ test
   (require rackunit)

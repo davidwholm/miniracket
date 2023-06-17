@@ -17,8 +17,7 @@
 
 (define-match-expander location
   (syntax-parser
-    [(_ pattern ...)
-     #'(and (or (@register _) (@variable _)) pattern ...)]))
+    [(_ pattern ...) #'(and (or (@register _) (@variable _)) pattern ...)]))
 
 ;; list of callee saved registers, that is, registers that the callee
 ;; has the responsibility of stashing away if being used

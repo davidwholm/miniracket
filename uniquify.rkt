@@ -4,11 +4,9 @@
 ;; uniquification entails replacing all variable names with unique
 ;; variable names to make scoping explicit
 
-
-(provide (contract-out
-          ;; uniquifies all variables present in the body of the
-          ;; program
-          [uniquify (-> @program? @program?)]))
+(provide ;; uniquifies all variables present in the body of the
+         ;; program
+         (contract-out [uniquify (-> @program? @program?)]))
 
 (require "ast.rkt")
 
@@ -31,10 +29,7 @@
     [(@primitive op args)
      (define uniquified-args (map (uniquify* env) args))
      (@primitive op uniquified-args)]
-    [(@if cnd thn els)
-     (@if ((uniquify* env) cnd)
-          ((uniquify* env) thn)
-          ((uniquify* env) els))]
+    [(@if cnd thn els) (@if ((uniquify* env) cnd) ((uniquify* env) thn) ((uniquify* env) els))]
     [(@let var rhs body)
      (define unique-var (gensym var))
      (define uniquified-rhs ((uniquify* env) rhs))

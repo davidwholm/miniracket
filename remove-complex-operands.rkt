@@ -9,11 +9,9 @@
 ;; @variable nodes) are lifted into the right-hand side of a @let node
 ;; assigned to temporary variables
 
-
-(provide (contract-out
-          ;; removes all complex operands and replaces them with
-          ;; temporary variables in the body of the program
-          [remove-complex-operands (-> @program? @program?)]))
+(provide ;; removes all complex operands and replaces them with
+         ;; temporary variables in the body of the program
+         (contract-out [remove-complex-operands (-> @program? @program?)]))
 
 (require "ast.rkt")
 

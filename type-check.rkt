@@ -25,14 +25,13 @@
 ;; the types of primitive operations
 
 (define primitive-types
-  `((+ . ,(function-type '(Int Int) 'Int))
-    (- . ,(function-type '(Int Int) 'Int))
-    (read . ,(function-type empty 'Int))
-    (< . ,(function-type '(Int Int) 'Bool))
-    (<= . ,(function-type '(Int Int) 'Bool))
-    (> . ,(function-type '(Int Int) 'Bool))
-    (>= . ,(function-type '(Int Int) 'Bool))
-    (not . ,(function-type '(Bool) 'Bool))))
+  `((+ . ,(function-type '(Int Int) 'Int)) (- . ,(function-type '(Int Int) 'Int))
+                                           (read . ,(function-type empty 'Int))
+                                           (< . ,(function-type '(Int Int) 'Bool))
+                                           (<= . ,(function-type '(Int Int) 'Bool))
+                                           (> . ,(function-type '(Int Int) 'Bool))
+                                           (>= . ,(function-type '(Int Int) 'Bool))
+                                           (not . ,(function-type '(Bool) 'Bool))))
 
 ;; check-type-equal? : symbol -> symbol -> (or void error)
 
@@ -89,9 +88,7 @@
      (match-define (typed modified-e1 e1-type e1-locals) ((type-check-expr env) e1))
      (match-define (typed modified-e2 e2-type e2-locals) ((type-check-expr env) e2))
      (check-type-equal? e1-type e2-type)
-     (typed (@primitive 'eq? (list modified-e1 modified-e2))
-            'Bool
-            (append e1-locals e2-locals))]
+     (typed (@primitive 'eq? (list modified-e1 modified-e2)) 'Bool (append e1-locals e2-locals))]
     [(@primitive op args)
      (define-values (modified-args arg-types) (collect-modified/types args env))
      (match-define (function-type expected-types return-type) (dict-ref primitive-types op))

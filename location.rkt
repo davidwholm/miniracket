@@ -8,9 +8,9 @@
          callee-saved-registers
          (contract-out
           ;; computes the set of locations an instruction reads from
-          [read-set (-> (or/c @jump? @instruction? @call?) (set/c (or/c @variable? @register?)))]
+          [read-set (-> (or/c @jump? @jumpif? @instruction? @call?) (set/c (or/c @variable? @register?)))]
           ;; computes the set of locations an instruction writes to
-          [write-set (-> (or/c @jump? @instruction? @call?) (set/c (or/c @variable? @register?)))]))
+          [write-set (-> (or/c @jump? @jumpif? @instruction? @call?) (set/c (or/c @variable? @register?)))]))
 
 (require "ast.rkt"
          (for-syntax syntax/parse))

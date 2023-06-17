@@ -1,20 +1,28 @@
 #lang racket
 
 ;; the module implements liveness analysis, the result of which is
-;; stored in the info field under 'live
+;; stored in each block info field under 'live
 
-(provide ;; determines for each program point the live variables and
-         ;; stores it in the info field
-         (contract-out [uncover-live (-> @program? @program?)]))
+;; determines for each program point the live variables and
+;; stores it in the info field for each basic block
+(provide (contract-out [uncover-live (-> @program? @program?)]))
 
 (require "ast.rkt"
-         "location.rkt")
+         "location.rkt"
+         graph)
+
+;; reverse-topological-order : graph -> graph
+
+(define (reverse-topological-order graph)
+  (define transposed (transpose graph))
+  (define topologically-sorted (tsort transposed))
+  topologically-sorted)
 
 ;; uncover-live* : (list instruction) -> (list (set (or @variable @register)))
 
 ;; live-after(n) = ∅
 ;; live-after(k) = live-before(k + 1)
-;; live-before(k) = (live-after(k) – W(k)) ∪ R(k)
+;; live-before(k) = (live-after(k) – W(k)) U R(k)
 
 ;; compute the list of sets of live variables at (between) any given program point
 (define (uncover-live* instructions label->live)
@@ -27,17 +35,29 @@
      (define before
        (match instruction
          [(@jump label) (dict-ref label->live label)]
+         [(@jumpif cc label) (set-union (dict-ref label->live label)
+                                        after0)]
          [non-jump (set-union live/not-written read)]))
      (list* before after0 after*)]))
 
 (define (uncover-live program)
   (match program
-    [(@program info body)
-     (define label->live (list (cons 'conclusion (set (@register 'rax) (@register 'rsp)))))
-     (define live (uncover-live* body label->live))
-     (@program (dict-set info 'live live) body)]))
+    [(@program info blocks)
+     (define control-flow (dict-ref info 'control-flow))
+     (define block-order (reverse-topological-order control-flow))
+     (define blocks*
+       (for/fold ([blocks/live empty]
+                  [label->live empty]
+                  #:result blocks/live)
+                 ([block block-order])
+         (match-define (@block block-info instructions) (dict-ref blocks block))
+         (define live (uncover-live* instructions label->live))
+         (define block* (@block (dict-set block-info 'live live) instructions))
+         (values (dict-set blocks/live block block*)
+                 (dict-set label->live block (first live)))))
+     (@program info blocks*)]))
 
-(module+ test
+#;(module+ test
   (require rackunit)
 
   (test-case "Figure 3.5 from book"

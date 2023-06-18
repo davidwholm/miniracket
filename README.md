@@ -24,6 +24,7 @@ The compiler has the following passes:
 - `type-check`, type checks the program and associates types with all variables
 - `explicate-control`, flattens the AST into a linear sequence of C-like statements, and groups these into basic blocks
 - `select-instructions`, selects X86 instructions based on said C-like statements
+- `build-control-flow`, builds a control flow graph based on the basic blocks
 - `uncover-live`, performs liveness analysis on the program variables
 - `build-interference`, builds an interference graph based on the liveness analysis
 - `allocate-registers`, uses graph coloring to assign registers to variables when possible and spills them to the stack otherwise

@@ -9,6 +9,7 @@
 (provide (contract-out [build-interference (-> @program? @program?)]))
 
 (require "ast.rkt"
+         "basic-block.rkt"
          "location.rkt"
          graph
          (for-syntax syntax/parse))
@@ -90,12 +91,12 @@
 (define (build-interference-in-blocks blocks)
   (for/fold ([blocks/interference empty])
             ([(label block) (in-dict blocks)])
-    (match-define (@block block-info instructions) block)
+    (match-define (basic-block block-info instructions) block)
     (define live (dict-ref block-info 'live))
     (define conflicts (build-interference-graph instructions live))
     (dict-set blocks/interference
               label
-              (@block (dict-set block-info 'conflicts conflicts) instructions))))
+              (basic-block (dict-set block-info 'conflicts conflicts) instructions))))
 
 (define (build-interference program)
   (match program

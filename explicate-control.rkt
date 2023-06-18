@@ -8,7 +8,8 @@
          ;; statements, and creates basic blocks
          (contract-out [explicate-control (-> @program? @program?)]))
 
-(require "ast.rkt")
+(require "ast.rkt"
+         "basic-block.rkt")
 
 ;; r-value? : expression -> boolean
 
@@ -87,7 +88,7 @@
     [else
      (define label (gensym 'block))
      (define goto (@goto label))
-     (define block (@block empty tail))
+     (define block (basic-block empty tail))
      (define blocks/tail (dict-set blocks label block))
      (explicated goto blocks/tail)]))
 
@@ -102,16 +103,17 @@
     [(@if cnd thn els)
      (match-define (explicated tail/thn blocks/thn) (explicate-tail thn blocks))
      (match-define (explicated tail/els blocks/els) (explicate-tail els blocks))
-     (define blocks* (merge-blocks blocks/thn blocks/els))
-     (explicate-pred cnd tail/thn tail/els blocks*)]
+     (define blocks^ (merge-blocks blocks/thn blocks/els))
+     (explicate-pred cnd tail/thn tail/els blocks^)]
     [(@let var rhs body)
      (match-define (explicated cont blocks/body) (explicate-tail body blocks))
-     (define blocks* (merge-blocks blocks/body blocks))
-     (explicate-assign var rhs cont blocks*)]))
+     (define blocks^ (merge-blocks blocks/body blocks))
+     (explicate-assign var rhs cont blocks^)]))
 
 (define (explicate-control program)
   (match program
     [(@program info body)
      (match-define (explicated tail blocks) (explicate-tail body empty))
-     (match-define (explicated (@goto entry-point) blocks/tail) (create-block tail blocks))
+     (match-define (explicated (@goto entry-point) blocks/tail)
+       (create-block tail blocks))
      (@program (dict-set info 'entry-point entry-point) blocks/tail)]))

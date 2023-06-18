@@ -12,6 +12,7 @@
          "type-check.rkt"
          "explicate-control.rkt"
          "select-instructions.rkt"
+         "build-control-flow.rkt"
          "uncover-live.rkt"
          "build-interference.rkt"
          "allocate-registers.rkt"
@@ -30,6 +31,7 @@
       type-check
       explicate-control
       select-instructions
+      build-control-flow
       uncover-live
       build-interference
       allocate-registers

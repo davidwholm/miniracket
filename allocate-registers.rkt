@@ -11,6 +11,7 @@
           [allocate-registers (-> @program? @program?)]))
 
 (require "ast.rkt"
+         "basic-block.rkt"
          "priority-queue.rkt"
          "util.rkt"
          "location.rkt"
@@ -162,7 +163,7 @@
 (define (allocate-registers-in-blocks blocks)
   (for/fold ([blocks/allocated empty])
             ([(label block) (in-dict blocks)])
-    (match-define (@block info instructions) block)
+    (match-define (basic-block info instructions) block)
     (define conflicts (dict-ref info 'conflicts))
     (define colors (color-graph conflicts))
     (define locations (allocate-variables colors))
@@ -170,7 +171,7 @@
     (define used-callee (collect-used-callees locations))
     (define spilled (collect-spilled locations))
     (define info^ (dict-set* info 'locations locations 'spilled spilled 'used-callee used-callee))
-    (define block^ (@block info^ instructions/assigned))
+    (define block^ (basic-block info^ instructions/assigned))
     (dict-set blocks/allocated label block^)))
 
 (define (allocate-registers program)

@@ -8,6 +8,7 @@
           [select-instructions (-> @program? @program?)]))
 
 (require "ast.rkt"
+         "basic-block.rkt"
          "location.rkt"
          (for-syntax syntax/parse))
 
@@ -97,9 +98,10 @@
   (for/fold ([blocks/selected empty])
             ([(label block) (in-dict blocks)])
     (match block
-      [(@block info tail)
+      [(basic-block info tail)
        (define tail/selected-instructions (flatten (select-tail tail)))
-       (dict-set blocks/selected label (@block info tail/selected-instructions))])))
+       (dict-set blocks/selected label (basic-block info
+                                                    tail/selected-instructions))])))
 
 (define (select-instructions program)
   (match program

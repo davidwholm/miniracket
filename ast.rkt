@@ -3,35 +3,50 @@
 ;; the module defines abstract syntax nodes and auxiliary data structures
 
 (provide (contract-out
-          (struct @program ((info dict?) (body any/c)))
-          ;; l-var, l-if
-          (struct @let ((var symbol?) (rhs any/c) (body any/c)))
-          (struct @if ((cnd any/c) (thn any/c) (els any/c)))
-          (struct @primitive ((op symbol?) (args (listof any/c))))
-          (struct @integer ((n integer?)))
-          (struct @variable ((x symbol?)))
-          (struct @boolean ((b boolean?)))
-          ;; c-var
-          (struct @goto ((label symbol?)))
-          (struct @return ((val any/c)))
-          (struct @sequence ((stmt @assignment?) (tail (or/c @sequence? @return? @if?))))
-          (struct @assignment ((var any/c) (val any/c)))
-          (struct @block ((info dict?) (body any/c)))
-          ;; x86-var
-          (struct @register ((name symbol?)))
-          (struct @dereference ((reg symbol?) (offset integer?)))
-          (struct @jump ((label symbol?)))
-          (struct @jumpif ((cc symbol?) (label symbol?)))
-          (struct @set ((cc symbol?) (arg @register?)))
-          (struct @instruction
-                  ((op symbol?)
-                   (args (listof (or/c @dereference? @variable? @register? @immediate?)))))
-          (struct @immediate ((n integer?)))
-          (struct @call ((label symbol?) (arity integer?)))))
+          [struct @program ([info dict?]
+                            [body any/c])]
+          ;; l
+          [struct @let ([var symbol?]
+                        [rhs any/c]
+                        [body any/c])]
+          [struct @if ([cnd any/c]
+                       [thn any/c]
+                       [els any/c])]
+          [struct @primitive ([op symbol?]
+                              [args (listof any/c)])]
+          [struct @integer ([n integer?])]
+          [struct @variable ([x symbol?])]
+          [struct @boolean ([b boolean?])]
+          ;; c
+          [struct @goto ([label symbol?])]
+          [struct @return ([val any/c])]
+          [struct @sequence ([stmt @assignment?]
+                             [tail (or/c @sequence? @return? @if?)])]
+          [struct @assignment ([var any/c]
+                               [val any/c])]
+          ;; x86
+          [struct @register ([name symbol?])]
+          [struct @dereference ([reg symbol?]
+                                [offset integer?])]
+          [struct @jump ([label symbol?])]
+          [struct @jumpif ([cc symbol?]
+                           [label symbol?])]
+          [struct @set ([cc symbol?]
+                        [arg @register?])]
+          [struct @instruction
+                  ([op symbol?]
+                   [args (listof
+                          (or/c @dereference?
+                                @variable?
+                                @register?
+                                @immediate?))])]
+          [struct @immediate ([n integer?])]
+          [struct @call ([label symbol?]
+                         [arity integer?])]))
 
 (struct @program (info body) #:transparent)
 
-;; l-var, l-if
+;; l
 (struct @let (var rhs body) #:transparent)
 (struct @if (cnd thn els) #:transparent)
 (struct @primitive (op args) #:transparent)
@@ -39,14 +54,14 @@
 (struct @variable (x) #:transparent)
 (struct @boolean (b) #:transparent)
 
-;; c-var
+;; c
 (struct @goto (label) #:transparent)
 (struct @return (val) #:transparent)
 (struct @sequence (stmt tail) #:transparent)
 (struct @assignment (var val) #:transparent)
-(struct @block (info body) #:transparent)
 
-;; x86-var
+
+;; x86
 (struct @register (name) #:transparent)
 (struct @dereference (reg offset) #:transparent)
 (struct @jump (label) #:transparent)

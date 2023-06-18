@@ -7,17 +7,18 @@
          (contract-out [build-control-flow (-> @program? @program?)]))
 
 (require "multigraph.rkt"
-         "ast.rkt")
+         "ast.rkt"
+         "basic-block.rkt")
 
 ;; build-jumps* : block -> (list (list symbol symbol))
 
 (define (build-jumps* block)
-  (match-define (@block info instructions) block)
+  (match-define (basic-block info instructions) block)
   (for/list ([instruction instructions] #:when (or (@jump? instruction) (@jumpif? instruction)))
     (match instruction
       [(or (@jump label) (@jumpif _ label)) label])))
 
-;; build-jumps : (dict symbol @block) -> (list (list symbol symbol))
+;; build-jumps : (dict symbol basic-block) -> (list (list symbol symbol))
 
 (define (build-jumps blocks)
   (for/fold ([edges empty]) ([(label block) (in-dict blocks)])
@@ -27,7 +28,7 @@
         (list label jump)))
     (append edges label->jumps)))
 
-;; build-graph : (dict symbol @block) -> multigraph symbol symbol
+;; build-graph : (dict symbol basic-block) -> multigraph symbol symbol
 
 (define (build-graph blocks)
   (define jumping-edges (build-jumps blocks))

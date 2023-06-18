@@ -10,6 +10,7 @@
           [uncover-live (-> @program? @program?)]))
 
 (require "ast.rkt"
+         "basic-block.rkt"
          "location.rkt"
          graph)
 
@@ -47,9 +48,9 @@
              [label->live empty]
              #:result blocks/live)
             ([block block-order])
-    (match-define (@block info instructions) (dict-ref blocks block))
+    (match-define (basic-block info instructions) (dict-ref blocks block))
     (define live (uncover-live-in-instructions instructions label->live))
-    (define block^ (@block (dict-set info 'live live) instructions))
+    (define block^ (basic-block (dict-set info 'live live) instructions))
     (values (dict-set blocks/live block block^)
             (dict-set label->live block (first live)))))
 

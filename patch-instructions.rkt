@@ -36,6 +36,7 @@
     [_ #f]))
 
 ;; optimize-instructions : (list instruction) -> (list instruction)
+
 (define (optimize-instructions instructions)
   (for/list ([instruction instructions]
              #:when (not (trivial-move? instruction)))
@@ -45,5 +46,5 @@
   (match program
     [(@program info body)
      (define patched (flatten (map patch-instruction body)))
-    (define optimized (optimize-instructions patched))
-    (@program info optimized)]))
+     (define optimized (optimize-instructions patched))
+     (@program info optimized)]))

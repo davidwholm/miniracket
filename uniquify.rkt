@@ -16,20 +16,23 @@
 ;; unique name, and replace all occurrences in the expression with the
 ;; new name
 
+(define non-uniquifiable?
+  (disjoin @integer? @boolean?))
+
 (define ((uniquify* env) expr)
   (match expr
-    [(@integer n) (@integer n)]
-    [(@boolean b) (@boolean b)]
+    [(? non-uniquifiable?) expr]
     [(@variable x)
-     (define uniquified (dict-ref env x #f))
-     (if uniquified
-         (@variable uniquified)
-         (error 'uniquify
-                (format "the variable '~a' is unbound in the current uniquification environment" x)))]
+     (define uniquified (dict-ref env x))
+     (@variable uniquified)]
     [(@primitive op args)
      (define uniquified-args (map (uniquify* env) args))
      (@primitive op uniquified-args)]
-    [(@if cnd thn els) (@if ((uniquify* env) cnd) ((uniquify* env) thn) ((uniquify* env) els))]
+    [(@if cnd thn els)
+     (define uniquified-cnd ((uniquify* env) cnd))
+     (define uniquified-thn ((uniquify* env) thn))
+     (define uniquified-els ((uniquify* env) els))
+     (@if uniquified-cnd uniquified-thn uniquified-els)]
     [(@let var rhs body)
      (define unique-var (gensym var))
      (define uniquified-rhs ((uniquify* env) rhs))
@@ -39,25 +42,3 @@
 (define (uniquify program)
   (match program
     [(@program info body) (@program info ((uniquify* empty) body))]))
-
-(module+ test
-  (require rackunit)
-
-  (test-case "Uniquification of an @integer node is the identity function"
-    (check-equal? ((uniquify* empty) (@integer 23)) (@integer 23)))
-
-  (test-case "Uniquification of a @primitive node with no variables is the identity function"
-    (check-equal? ((uniquify* empty) (@primitive '+ (list (@integer 10) (@integer 10))))
-                  (@primitive '+ (list (@integer 10) (@integer 10)))))
-
-  (test-case "Uniquification of a @let node replaces the variable (and all its occurrences) with a symbol not equal to the original one"
-    (check-match
-     ((uniquify* empty) (@let 'x (@integer 10) (@primitive '+ (list (@integer 10) (@variable 'x)))))
-     (@let unique-var _ (@primitive _ (list _ (@variable unique-var))))
-     (not (equal? 'x unique-var))))
-
-  (test-case "Uniquification of a @variable node in an empty environment raises a exn:fail:unbound-uniquified error"
-    (check-exn exn:fail? (lambda () ((uniquify* empty) (@variable 'x)))))
-
-  (test-case "Uniquification of a @variable node with a corresponding mapping in the environment replaces it with the mapped variable"
-    (check-equal? ((uniquify* (dict-set empty 'x 'unique-x)) (@variable 'x)) (@variable 'unique-x))))

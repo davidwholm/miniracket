@@ -10,6 +10,14 @@
 
 (require "ast.rkt")
 
+;; r-value? : expression -> boolean
+
+;; given an expression, return true if it can occur as an argument in
+;; a return statement, or as the right hand side of an assignment
+
+(define r-value?
+  (disjoin @variable? @integer? @primitive? @boolean?))
+
 ;; merge-blocks : (list (cons label statement)) ... -> (list (cons label statement))
 
 ;; take a variadic amount of blocks and merge them, removing any
@@ -29,22 +37,15 @@
 
 (define (explicate-assign var rhs cont blocks)
   (match rhs
-    [(or (@variable _) (@integer _) (@primitive _ _) (@boolean _))
+    [(? r-value?)
      (define assign (@assignment (@variable var) rhs))
      (explicated (@sequence assign cont) blocks)]
     [(@if cnd thn els)
-     ;; (let ([x (if #t 23 10)])
-     ;;   (+ x 10))
-     ;; =>
-     ;; (explicate-assign x (if #t 23 10) (return (+ x 10)) blocks)
-
-     ;; goto cont-label * (cont-label => (return (+ x 10)))
      (match-define (explicated goto/cont blocks/cont) (create-block cont blocks))
-     ;; (assign x 23), (goto cont-label) * (cont-label => (return (+ x 10)))
      (match-define (explicated assign/thn blocks/thn) (explicate-assign var thn goto/cont blocks))
-     ;; (assign x 10), (goto cont-label) * (cont-label => (return (+ x 10)))
      (match-define (explicated assign/els blocks/els) (explicate-assign var els goto/cont blocks))
-     (explicate-pred cnd assign/thn assign/els (merge-blocks blocks/cont blocks/thn blocks/els))]
+     (define blocks^ (merge-blocks blocks/cont blocks/thn blocks/els))
+     (explicate-pred cnd assign/thn assign/els blocks^)]
     [(@let var^ rhs^ body^)
      (match-define (explicated assign/var+body^ blocks/var+body^) (explicate-assign var body^ cont))
      (explicate-assign var^ rhs^ assign/var+body^ blocks/var+body^)]))
@@ -58,45 +59,24 @@
 (define (explicate-pred cnd thn els blocks)
   (match cnd
     [(@if cnd^ thn^ els^)
-     ;; (if (if (and #t #t)
-     ;;         #t
-     ;;         #f)
-     ;;     (return 42)
-     ;;     (return 24))
-     ;; (goto 42-label) * (42-label => (return 42))
      (match-define (explicated goto/thn blocks/thn) (create-block thn blocks))
-     ;; (goto 24-label) * (24-label => (return 24))
      (match-define (explicated goto/els blocks/els) (create-block els blocks))
-     ;; (if #t (goto 42-label) (goto 24-label)) * ...
      (match-define (explicated if/thn^ blocks/thn^) (explicate-pred thn^ goto/thn goto/els blocks))
-     ;; (if #f (goto 42-label) (goto 24-label)) * ...
      (match-define (explicated if/els^ blocks/els^) (explicate-pred els^ goto/thn goto/els blocks))
-     ;; (explicate-pred (and #t #t)
-     ;;                 (if #t (goto 42-label) (goto 24-label))
-     ;;                 (if #f (goto 42-label) (goto 24-label))
-     ;;                 (42-label => (return 42), 24-label => (return 24)))
-     (explicate-pred cnd^
-                     if/thn^
-                     if/els^
-                     (merge-blocks blocks/thn blocks/els blocks/thn^ blocks/els^))]
+     (define blocks^ (merge-blocks blocks/thn blocks/els blocks/thn^ blocks/els^))
+     (explicate-pred cnd^ if/thn^ if/els^ blocks^)]
     [(@let var rhs body)
-     ;; (explicate-pred (let ([x 23]) (eq? x 23)) (return 10) (return 20))
-     ;; (if (eq? x 23) (goto 10-label) (goto 20-label)) * (10-label => (return 10), 20-label => (return 20))
      (match-define (explicated if/body blocks/body) (explicate-pred body thn els blocks))
-     ;; (assign x 23), (if (eq? x 23) (goto 10-label) (goto 20-label)) * ...
      (match-define (explicated assign/var+rhs/if blocks/var+rhs/if)
        (explicate-assign var rhs if/body blocks))
-     (explicated assign/var+rhs/if (merge-blocks blocks/body blocks/var+rhs/if))]
-    [(or (@primitive _ _) (@variable _))
-     ;; (if (and #t #f) (return (+ 10 20)) (return (+ 30 40)))
-     ;; (goto thn-label) * (thn-label => (return (+ 10 20)))
+     (define blocks^ (merge-blocks blocks/body blocks/var+rhs/if))
+     (explicated assign/var+rhs/if blocks^)]
+    [(or (? @primitive?) (? @variable?))
      (match-define (explicated goto/thn blocks/thn) (create-block thn blocks))
-     ;; (goto els-label) * (els-label => (return (+ 30 40)))
      (match-define (explicated goto/els blocks/els) (create-block els blocks))
-     (explicated (@if cnd goto/thn goto/els) (merge-blocks blocks/thn blocks/els))]
-    [(@boolean b) ; constant booleans as conditionals simply discard
-     ; the if expression and keep the then branch if it
-     ; is true, or the else branch otherwise
+     (define blocks^ (merge-blocks blocks/thn blocks/els))
+     (explicated (@if cnd goto/thn goto/els) blocks^)]
+    [(@boolean b)
      (explicated (if b thn els) blocks)]))
 
 ;; create-block : tail -> blocks -> explicated
@@ -118,14 +98,16 @@
 
 (define (explicate-tail expr blocks)
   (match expr
-    [(or (@variable _) (@integer _) (@primitive _ _) (@boolean _)) (explicated (@return expr) blocks)]
+    [(? r-value?) (explicated (@return expr) blocks)]
     [(@if cnd thn els)
      (match-define (explicated tail/thn blocks/thn) (explicate-tail thn blocks))
      (match-define (explicated tail/els blocks/els) (explicate-tail els blocks))
-     (explicate-pred cnd tail/thn tail/els (merge-blocks blocks/thn blocks/els))]
+     (define blocks* (merge-blocks blocks/thn blocks/els))
+     (explicate-pred cnd tail/thn tail/els blocks*)]
     [(@let var rhs body)
      (match-define (explicated cont blocks/body) (explicate-tail body blocks))
-     (explicate-assign var rhs cont (merge-blocks blocks/body blocks))]))
+     (define blocks* (merge-blocks blocks/body blocks))
+     (explicate-assign var rhs cont blocks*)]))
 
 (define (explicate-control program)
   (match program
@@ -133,30 +115,3 @@
      (match-define (explicated tail blocks) (explicate-tail body empty))
      (match-define (explicated (@goto entry-point) blocks/tail) (create-block tail blocks))
      (@program (dict-set info 'entry-point entry-point) blocks/tail)]))
-
-#;(module+ test
-    (require rackunit)
-
-    (test-case "Explicating control of an @integer node in tail position returns it"
-      (check-equal? (explicate-tail (@integer 10)) (@return (@integer 10))))
-
-    (test-case "Explicating control of a @variable node in tail position returns it"
-      (check-equal? (explicate-tail (@variable 'x)) (@return (@variable 'x))))
-
-    (test-case "Explicating control of a @primitive node in tail position returns it"
-      (define @primitive-node (@primitive '+ (list (@integer 10) (@variable 'x))))
-      (check-equal? (explicate-tail @primitive-node) (@return @primitive-node)))
-
-    (test-case "Explicating control of an @integer node in assignment position assigns it"
-      (check-equal? (explicate-assign 'x (@integer 10) (@return (@variable 'x)))
-                    (@sequence (@assignment (@variable 'x) (@integer 10)) (@return (@variable 'x)))))
-
-    (test-case "Explicating control of a @variable node in assignment position assigns it"
-      (check-equal? (explicate-assign 'x (@variable 'y) (@return (@variable 'x)))
-                    (@sequence (@assignment (@variable 'x) (@variable 'y)) (@return (@variable 'x)))))
-
-    (test-case "Explicating control of a @primitive node in assignment position assigns it"
-      (define @primitive-node (@primitive '+ (list (@integer 10) (@integer 20))))
-      (check-equal? (explicate-assign 'x @primitive-node (@return (@variable 'x)))
-                    (@sequence (@assignment (@variable 'x) @primitive-node)
-                               (@return (@variable 'x))))))

@@ -4,12 +4,15 @@
 ;; (prelude) and teardown (conclusion) in terms of X86 (base pointer,
 ;; stack pointer) before being able to run the main code
 
-;; generates prelude and conclusion for the main code and stores it in the info field of the program
-(provide (contract-out [prelude-and-conclusion (-> @program? @program?)]))
+(provide (contract-out
+          ;; generates prelude and conclusion for the main code and
+          ;; stores it in the info field of the program
+          [prelude-and-conclusion (-> @program? @program?)]))
 
 (require "ast.rkt")
 
 ;; generate-prelude : integer -> (list @register) -> (list instruction)
+
 (define (generate-prelude stack-size used-callee)
   (define stash-rbp (@instruction 'pushq (list (@register 'rbp))))
   (define set-rbp (@instruction 'movq (list (@register 'rsp) (@register 'rbp))))
@@ -20,6 +23,7 @@
   `(,stash-rbp ,set-rbp ,@stash-used-callee ,adjust-rsp ,jmp-to-code))
 
 ;; generate-conclusion : integer -> (list @register) -> (list instruction)
+
 (define (generate-conclusion stack-size used-callee)
   (define adjust-rsp (@instruction 'addq (list (@immediate stack-size) (@register 'rsp))))
   (define restore-used-callee (for/list ([used (reverse used-callee)])

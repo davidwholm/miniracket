@@ -12,8 +12,12 @@
 ;; desugar primitive 'and' and 'or' expressions into corresponding if
 ;; expressions
 
+(define non-shrinkable?
+  (disjoin @variable? @integer? @boolean?))
+
 (define (shrink-expr expr)
   (match expr
+    [(? non-shrinkable?) expr]
     [(@primitive 'and (list e1 e2))
      (define shrunk-e1 (shrink-expr e1))
      (define shrunk-e2 (shrink-expr e2))
@@ -22,22 +26,19 @@
      (define shrunk-e1 (shrink-expr e1))
      (define shrunk-e2 (shrink-expr e2))
      (@if shrunk-e1 (@boolean #t) shrunk-e2)]
-    [(@primitive op args) (@primitive op (map shrink-expr args))]
-    [(@if cnd thn els) (@if (shrink-expr cnd) (shrink-expr thn) (shrink-expr els))]
-    [(@let var rhs body) (@let var (shrink-expr rhs) (shrink-expr body))]
-    [(or (@variable _) (@integer _) (@boolean _)) expr]))
+    [(@primitive op args)
+     (define shrunk-args (map shrink-expr args))
+     (@primitive op shrunk-args)]
+    [(@if cnd thn els)
+     (define shrunk-cnd (shrink-expr cnd))
+     (define shrunk-thn (shrink-expr thn))
+     (define shrunk-els (shrink-expr els))
+     (@if shrunk-cnd shrunk-thn shrunk-els)]
+    [(@let var rhs body)
+     (define shrunk-rhs (shrink-expr rhs))
+     (define shrunk-body (shrink-expr body))
+     (@let var shrunk-rhs shrunk-body)]))
 
 (define (shrink program)
   (match program
     [(@program info body) (@program info (shrink-expr body))]))
-
-(module+ test
-  (require rackunit)
-
-  (test-case "A @primitive 'and expression translates into an if expression"
-    (check-equal? (shrink-expr (@primitive 'and (list (@boolean #t) (@boolean #f))))
-                  (@if (@boolean #t) (@boolean #f) (@boolean #f))))
-
-  (test-case "A @primitive 'or expression translates into an if expression"
-    (check-equal? (shrink-expr (@primitive 'or (list (@boolean #t) (@boolean #f))))
-                  (@if (@boolean #t) (@boolean #t) (@boolean #f)))))

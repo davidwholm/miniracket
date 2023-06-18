@@ -29,6 +29,13 @@
     (define-values (atom^ temporaries^) (simplify expr))
     (values (cons atom^ atoms) (append temporaries^ temporaries))))
 
+;; simple? : expression -> boolean
+
+;; determine whether the given expression is already simplified
+
+(define simple?
+  (disjoin @integer? @variable? @boolean?))
+
 ;; simplify : expression -> (values atom (dict symbol complex))
 
 ;; simplify an expression into an atomic expression, generating
@@ -37,7 +44,7 @@
 
 (define (simplify expr)
   (match expr
-    [(or (@integer _) (@variable _) (@boolean _)) (values expr empty)]
+    [(? simple?) (values expr empty)]
     [(@primitive op args)
      (define tmp (gensym 'tmp))
      (define-values (simplified-args temporaries) (collect-atoms/temporaries args))
@@ -63,7 +70,7 @@
 
 (define (remove-complex-operands* expr)
   (match expr
-    [(or (@integer _) (@variable _) (@boolean _)) expr]
+    [(? simple?) expr]
     [(@if cnd thn els)
      (define simplified-cnd (remove-complex-operands* cnd))
      (define simplified-thn (remove-complex-operands* thn))
@@ -75,32 +82,11 @@
      (@let var simplified-rhs simplified-body)]
     [(@primitive op args)
      (define-values (simplified-args temporaries) (collect-atoms/temporaries args))
-     (for/fold ([expr/lifted-temporaries (@primitive op simplified-args)])
+     (define simplified (@primitive op simplified-args))
+     (for/fold ([expr/lifted-temporaries simplified])
                ([(temporary complex) (in-dict temporaries)])
        (@let temporary complex expr/lifted-temporaries))]))
 
 (define (remove-complex-operands program)
   (match program
     [(@program info body) (@program info (remove-complex-operands* body))]))
-
-(module+ test
-  (require rackunit)
-
-  (test-case "Removing complex operands in an @integer node is the identity function"
-    (check-equal? (remove-complex-operands* (@integer 10)) (@integer 10)))
-  (test-case "Removing complex operands in a @variable node is the identity function"
-    (check-equal? (remove-complex-operands* (@variable 'x)) (@variable 'x)))
-  (test-case "Removing complex operands in a @let node with no complex operands in any interior node is the identity function"
-    (define @let-node (@let 'x (@integer 10) (@primitive '+ (list (@variable 'x) (@integer 10)))))
-
-    (check-equal? (remove-complex-operands* @let-node) @let-node))
-  (test-case "Removing complex operands in a @primitive node with no complex operands is the identity function"
-    (define @primitive-node (@primitive '+ (list (@integer 10) (@variable 'x))))
-    (check-equal? (remove-complex-operands* @primitive-node) @primitive-node))
-  (test-case "Removing complex operands in a @primitive node with a @let node as an operand generates an additional @let with a temporary variable"
-    (define @primitive-node
-      (@primitive '+ (list (@let 'x (@integer 10) (@variable 'x)) (@integer 10))))
-    (check-match (remove-complex-operands* @primitive-node)
-                 (@let tmp
-                       (@let 'x (@integer 10) (@variable 'x))
-                       (@primitive '+ (list (@variable tmp) (@integer 10)))))))

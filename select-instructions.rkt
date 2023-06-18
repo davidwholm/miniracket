@@ -93,13 +93,16 @@
      (define assign-to-rax (@assignment (@register 'rax) val))
      (select-stmt assign-to-rax)]))
 
+(define (select-instructions-in-blocks blocks)
+  (for/fold ([blocks/selected empty])
+            ([(label block) (in-dict blocks)])
+    (match block
+      [(@block info tail)
+       (define tail/selected-instructions (flatten (select-tail tail)))
+       (dict-set blocks/selected label (@block info tail/selected-instructions))])))
+
 (define (select-instructions program)
   (match program
     [(@program info blocks)
-     (define blocks/selected-instructions
-       (for/fold ([blocks/selected empty]) ([(label block) (in-dict blocks)])
-         (match block
-           [(@block info tail)
-            (define tail/selected-instructions (flatten (select-tail tail)))
-            (dict-set blocks/selected label (@block info tail/selected-instructions))])))
-     (@program info blocks/selected-instructions)]))
+     (define blocks^ (select-instructions-in-blocks blocks))
+     (@program info blocks^)]))

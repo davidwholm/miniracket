@@ -42,7 +42,7 @@
      (define assign (@assignment (@variable var) rhs))
      (explicated (@sequence assign cont) blocks)]
     [(@if cnd thn els)
-     (match-define (explicated goto/cont blocks/cont) (create-block cont blocks))
+     (define-values (goto/cont blocks/cont) (create-block cont blocks))
      (match-define (explicated assign/thn blocks/thn) (explicate-assign var thn goto/cont blocks))
      (match-define (explicated assign/els blocks/els) (explicate-assign var els goto/cont blocks))
      (define blocks^ (merge-blocks blocks/cont blocks/thn blocks/els))
@@ -60,8 +60,8 @@
 (define (explicate-pred cnd thn els blocks)
   (match cnd
     [(@if cnd^ thn^ els^)
-     (match-define (explicated goto/thn blocks/thn) (create-block thn blocks))
-     (match-define (explicated goto/els blocks/els) (create-block els blocks))
+     (define-values (goto/thn blocks/thn) (create-block thn blocks))
+     (define-values (goto/els blocks/els) (create-block els blocks))
      (match-define (explicated if/thn^ blocks/thn^) (explicate-pred thn^ goto/thn goto/els blocks))
      (match-define (explicated if/els^ blocks/els^) (explicate-pred els^ goto/thn goto/els blocks))
      (define blocks^ (merge-blocks blocks/thn blocks/els blocks/thn^ blocks/els^))
@@ -73,24 +73,12 @@
      (define blocks^ (merge-blocks blocks/body blocks/var+rhs/if))
      (explicated assign/var+rhs/if blocks^)]
     [(or (? @primitive?) (? @variable?))
-     (match-define (explicated goto/thn blocks/thn) (create-block thn blocks))
-     (match-define (explicated goto/els blocks/els) (create-block els blocks))
+     (define-values (goto/thn blocks/thn) (create-block thn blocks))
+     (define-values (goto/els blocks/els) (create-block els blocks))
      (define blocks^ (merge-blocks blocks/thn blocks/els))
      (explicated (@if cnd goto/thn goto/els) blocks^)]
     [(@boolean b)
      (explicated (if b thn els) blocks)]))
-
-;; create-block : tail -> blocks -> explicated
-
-(define (create-block tail blocks)
-  (cond
-    [(@goto? tail) (explicated tail blocks)]
-    [else
-     (define label (gensym 'block))
-     (define goto (@goto label))
-     (define block (basic-block empty tail))
-     (define blocks/tail (dict-set blocks label block))
-     (explicated goto blocks/tail)]))
 
 ;; explicate-tail : expression -> explicated
 
@@ -99,7 +87,8 @@
 
 (define (explicate-tail expr blocks)
   (match expr
-    [(? r-value?) (explicated (@return expr) blocks)]
+    [(? r-value?)
+     (explicated (@return expr) blocks)]
     [(@if cnd thn els)
      (match-define (explicated tail/thn blocks/thn) (explicate-tail thn blocks))
      (match-define (explicated tail/els blocks/els) (explicate-tail els blocks))
@@ -114,6 +103,6 @@
   (match program
     [(@program info body)
      (match-define (explicated tail blocks) (explicate-tail body empty))
-     (match-define (explicated (@goto entry-point) blocks/tail)
+     (match-define-values ((@goto entry-point) blocks/tail)
        (create-block tail blocks))
      (@program (dict-set info 'entry-point entry-point) blocks/tail)]))

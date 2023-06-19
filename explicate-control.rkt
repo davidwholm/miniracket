@@ -4,12 +4,33 @@
 ;; tree into a linear sequence of c-var statements, and these into
 ;; basic blocks
 
-(provide ;; flattens the body of program into a sequence of c-var
-         ;; statements, and creates basic blocks
-         (contract-out [explicate-control (-> @program? @program?)]))
+(provide (contract-out
+          ;; flattens the body of program into a sequence of c-var
+          ;; statements, and creates basic blocks
+          [explicate-control (-> @program? @program?)]))
 
 (require "ast.rkt"
          "basic-block.rkt")
+
+;; contains the result of calling any of the explication functions; a
+;; tail and a dictionary of basic-blocks
+
+(struct explicated (tail blocks) #:transparent)
+
+;; create-block : tail -> (dict symbol basic-block) -> values @goto (dict symbol basic-block)
+
+;; given a tail (c) and a dictionary of basic blocks, return a label
+;; to a block containing the tail and the updated dictionary
+
+(define (create-block tail blocks)
+  (cond
+    [(@goto? tail) (explicated tail blocks)]
+    [else
+     (define-values (label block)
+       (generate-block #:body tail))
+     (define goto (@goto label))
+     (define blocks/tail (dict-set blocks label block))
+     (explicated goto blocks/tail)]))
 
 ;; r-value? : expression -> boolean
 
@@ -29,8 +50,6 @@
   (define merged-blocks/no-dups (remove-duplicates merged-blocks #:key car))
   merged-blocks/no-dups)
 
-(struct explicated (tail blocks) #:transparent)
-
 ;; explicate-assign : symbol -> expression -> tail -> explicated
 
 ;; take a variable name, the expression it is assigned, and a tail,
@@ -42,7 +61,7 @@
      (define assign (@assignment (@variable var) rhs))
      (explicated (@sequence assign cont) blocks)]
     [(@if cnd thn els)
-     (define-values (goto/cont blocks/cont) (create-block cont blocks))
+     (match-define (explicated goto/cont blocks/cont) (create-block cont blocks))
      (match-define (explicated assign/thn blocks/thn) (explicate-assign var thn goto/cont blocks))
      (match-define (explicated assign/els blocks/els) (explicate-assign var els goto/cont blocks))
      (define blocks^ (merge-blocks blocks/cont blocks/thn blocks/els))
@@ -60,8 +79,8 @@
 (define (explicate-pred cnd thn els blocks)
   (match cnd
     [(@if cnd^ thn^ els^)
-     (define-values (goto/thn blocks/thn) (create-block thn blocks))
-     (define-values (goto/els blocks/els) (create-block els blocks))
+     (match-define (explicated goto/thn blocks/thn) (create-block thn blocks))
+     (match-define (explicated goto/els blocks/els) (create-block els blocks))
      (match-define (explicated if/thn^ blocks/thn^) (explicate-pred thn^ goto/thn goto/els blocks))
      (match-define (explicated if/els^ blocks/els^) (explicate-pred els^ goto/thn goto/els blocks))
      (define blocks^ (merge-blocks blocks/thn blocks/els blocks/thn^ blocks/els^))
@@ -73,8 +92,8 @@
      (define blocks^ (merge-blocks blocks/body blocks/var+rhs/if))
      (explicated assign/var+rhs/if blocks^)]
     [(or (? @primitive?) (? @variable?))
-     (define-values (goto/thn blocks/thn) (create-block thn blocks))
-     (define-values (goto/els blocks/els) (create-block els blocks))
+     (match-define (explicated goto/thn blocks/thn) (create-block thn blocks))
+     (match-define (explicated goto/els blocks/els) (create-block els blocks))
      (define blocks^ (merge-blocks blocks/thn blocks/els))
      (explicated (@if cnd goto/thn goto/els) blocks^)]
     [(@boolean b)
@@ -103,6 +122,7 @@
   (match program
     [(@program info body)
      (match-define (explicated tail blocks) (explicate-tail body empty))
-     (match-define-values ((@goto entry-point) blocks/tail)
-       (create-block tail blocks))
-     (@program (dict-set info 'entry-point entry-point) blocks/tail)]))
+     (define-values (entry-point block) (generate-block #:body tail))
+     (define blocks/entry (dict-set blocks entry-point block))
+     (@program (dict-set info 'entry-point entry-point)
+               blocks/entry)]))

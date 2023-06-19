@@ -6,36 +6,29 @@
 (provide ;; build a control flow graph of the basic blocks in the program and store it in the info field under 'control-flow
          (contract-out [build-control-flow (-> @program? @program?)]))
 
-(require "multigraph.rkt"
+(require graph
+         "multigraph.rkt"
          "ast.rkt"
          "basic-block.rkt")
 
-;; build-jumps* : block -> (list (list symbol symbol))
+(define jump?
+  (disjoin @jump? @jumpif?))
 
-(define (build-jumps* block)
-  (match-define (basic-block info instructions) block)
-  (for/list ([instruction instructions] #:when (or (@jump? instruction) (@jumpif? instruction)))
-    (match instruction
-      [(or (@jump label) (@jumpif _ label)) label])))
+;; build-control-flow-graph : (dict symbol basic-block) -> multigraph symbol symbol
 
-;; build-jumps : (dict symbol basic-block) -> (list (list symbol symbol))
-
-(define (build-jumps blocks)
-  (for/fold ([edges empty]) ([(label block) (in-dict blocks)])
-    (define jumps (build-jumps* block))
-    (define label->jumps
-      (for/list ([jump jumps])
-        (list label jump)))
-    (append edges label->jumps)))
-
-;; build-graph : (dict symbol basic-block) -> multigraph symbol symbol
-
-(define (build-graph blocks)
-  (define jumping-edges (build-jumps blocks))
-  (make-multigraph jumping-edges))
+(define (build-control-flow-graph blocks)
+  (define graph (make-multigraph empty))
+  (for* ([(label block) (in-dict blocks)]
+         #:do [(add-vertex! graph label)]
+         [instruction (basic-block-body block)]
+         #:when (jump? instruction))
+    (match-define (or (@jump label^)
+                      (@jumpif _ label^)) instruction)
+    (add-directed-edge! graph label label^))
+  graph)
 
 (define (build-control-flow program)
   (match program
     [(@program info blocks)
-     (define graph (build-graph blocks))
+     (define graph (build-control-flow-graph blocks))
      (@program (dict-set info 'control-flow graph) blocks)]))

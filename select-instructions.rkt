@@ -91,8 +91,9 @@
      (define tail/selected (select-tail tail))
      (append stmt/selected tail/selected)]
     [(@return val)
-     (define assign-to-rax (@assignment (@register 'rax) val))
-     (select-stmt assign-to-rax)]))
+     (define assign-to-rax (select-stmt (@assignment (@register 'rax) val)))
+     (define jump-to-conclusion (@jump 'conclusion))
+     (append assign-to-rax jump-to-conclusion)]))
 
 (define (select-instructions-in-blocks blocks)
   (for/fold ([blocks/selected empty])

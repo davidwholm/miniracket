@@ -92,7 +92,7 @@
      (append stmt/selected tail/selected)]
     [(@return val)
      (define assign-to-rax (select-stmt (@assignment (@register 'rax) val)))
-     (define jump-to-conclusion (@jump conclusion-label))
+     (define jump-to-conclusion (list (@jump conclusion-label)))
      (append assign-to-rax jump-to-conclusion)]
     [non-processable non-processable]))
 

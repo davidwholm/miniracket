@@ -122,7 +122,7 @@
 (define (explicate-control program)
   (match program
     [(@program info body)
-     (define-values (prelude-label prelude-block) (generate-block))
+     (define-values (prelude-label prelude-block) (generate-block #:label 'main))
      (define-values (conclusion-label conclusion-block) (generate-block))
      (match-define (explicated tail blocks) (explicate-tail body empty))
      (define-values (entry-label entry-block) (generate-block #:body tail))

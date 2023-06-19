@@ -160,22 +160,25 @@
     (@dereference? location))
   (filter spilled? locations))
 
-(define (allocate-registers-in-blocks blocks)
-  (for/fold ([blocks/allocated empty])
+(define (replace-variables-in-blocks/locations blocks locations)
+  (for/fold ([blocks/replaced empty])
             ([(label block) (in-dict blocks)])
     (match-define (basic-block info instructions) block)
-    (define conflicts (dict-ref info 'conflicts))
-    (define colors (color-graph conflicts))
-    (define locations (allocate-variables colors))
     (define instructions/assigned (map (replace-variables/locations locations) instructions))
-    (define used-callee (collect-used-callees locations))
-    (define spilled (collect-spilled locations))
-    (define info^ (dict-set* info 'locations locations 'spilled spilled 'used-callee used-callee))
-    (define block^ (basic-block info^ instructions/assigned))
-    (dict-set blocks/allocated label block^)))
+    (define block^ (basic-block info instructions/assigned))
+    (dict-set blocks/replaced label block^)))
 
 (define (allocate-registers program)
   (match program
     [(@program info blocks)
-     (define blocks^ (allocate-registers-in-blocks blocks))
-     (@program info blocks^)]))
+     (define conflicts (dict-ref info 'conflicts))
+     (define colors (color-graph conflicts))
+     (define locations (allocate-variables colors))
+     (define blocks^ (replace-variables-in-blocks/locations blocks locations))
+     (define used-callee (collect-used-callees locations))
+     (define spilled (collect-spilled locations))
+     (define info^ (dict-set* info
+                              'locations locations
+                              'used-callee used-callee
+                              'spilled spilled))
+     (@program info^ blocks^)]))

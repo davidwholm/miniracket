@@ -29,6 +29,10 @@
 (define (select-conditional conditional)
   (match-define (@if cmp (@goto thn) (@goto els)) conditional)
   (match cmp
+    [(operand op)
+     (select-conditional (@if (@primitive 'eq? (list op (@integer 1)))
+                              (@goto thn)
+                              (@goto els)))]
     [(@primitive (comparator cc) (list (operand op1) (operand op2)))
      (list (@instruction 'cmpq (list op2 op1))
            (@jumpif cc thn)

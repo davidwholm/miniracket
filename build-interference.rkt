@@ -68,28 +68,24 @@
 ;;            -> (list (set (or @variable @register)))
 ;;            -> (undirected-graph (or @variable @register) (or @variable @register))
 
-(define (build-interference-graph instructions live)
-  (define graph (undirected-graph empty))
+(define (add-interference-from-instructions! graph instructions live)
   (for* ([live-set live]
          [live-location live-set])
     (add-vertex! graph live-location))
   (define conflicting-edges (build-conflicts instructions live))
   (for ([edge conflicting-edges])
-    (add-edge! graph (first edge) (second edge)))
-  graph)
+    (add-edge! graph (first edge) (second edge))))
 
-(define (build-interference-in-blocks blocks)
-  (for/fold ([blocks/interference empty])
-            ([(label block) (in-dict blocks)])
+(define (build-interference-graph blocks)
+  (define graph (undirected-graph empty))
+  (for ([(label block) (in-dict blocks)])
     (match-define (basic-block block-info instructions) block)
     (define live (dict-ref block-info 'live))
-    (define conflicts (build-interference-graph instructions live))
-    (dict-set blocks/interference
-              label
-              (basic-block (dict-set block-info 'conflicts conflicts) instructions))))
+    (add-interference-from-instructions! graph instructions live))
+  graph)
 
 (define (build-interference program)
   (match program
     [(@program info blocks)
-     (define blocks^ (build-interference-in-blocks blocks))
-     (@program info blocks^)]))
+     (define conflicts (build-interference-graph blocks))
+     (@program (dict-set info 'conflicts conflicts) blocks)]))

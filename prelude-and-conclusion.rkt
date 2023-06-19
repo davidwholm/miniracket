@@ -9,17 +9,18 @@
           ;; stores it in the info field of the program
           [prelude-and-conclusion (-> @program? @program?)]))
 
-(require "ast.rkt")
+(require "ast.rkt"
+         "basic-block.rkt")
 
 ;; generate-prelude : integer -> (list @register) -> (list instruction)
 
-(define (generate-prelude stack-size used-callee)
+(define (generate-prelude stack-size used-callee entry-label)
   (define stash-rbp (@instruction 'pushq (list (@register 'rbp))))
   (define set-rbp (@instruction 'movq (list (@register 'rsp) (@register 'rbp))))
   (define stash-used-callee (for/list ([used used-callee])
                               (@instruction 'pushq used)))
   (define adjust-rsp (@instruction 'subq (list (@immediate stack-size) (@register 'rsp))))
-  (define jmp-to-code (@jump 'start))
+  (define jmp-to-code (@jump entry-label))
   `(,stash-rbp ,set-rbp ,@stash-used-callee ,adjust-rsp ,jmp-to-code))
 
 ;; generate-conclusion : integer -> (list @register) -> (list instruction)
@@ -52,11 +53,20 @@
 
 (define (prelude-and-conclusion program)
   (match program
-    [(@program info body)
+    [(@program info blocks)
      (define spilled (dict-ref info 'spilled))
      (define used-callee (dict-ref info 'used-callee))
      (define stack-size (calculate-stack-size (length spilled) (length used-callee)))
-     (define prelude (generate-prelude stack-size used-callee))
+     (define entry-label (dict-ref info 'entry))
+     (define prelude-label (dict-ref info 'prelude))
+     (define conclusion-label (dict-ref info 'conclusion))
+     (define prelude (generate-prelude stack-size used-callee entry-label))
      (define conclusion (generate-conclusion stack-size used-callee))
-     (define info* (dict-set* info 'prelude prelude 'conclusion conclusion))
-     (@program info* body)]))
+     (define info^ (dict-set* info 'prelude prelude-label 'conclusion conclusion-label))
+     (define blocks/prelude (dict-update blocks prelude-label (match-lambda
+                                                                [(basic-block info instructions)
+                                                                 (basic-block info prelude)])))
+     (define blocks/prelude+conclusion (dict-update blocks/prelude conclusion-label (match-lambda
+                                                                                      [(basic-block info instructions)
+                                                                                       (basic-block info conclusion)])))
+     (@program info^ blocks/prelude+conclusion)]))

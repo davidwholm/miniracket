@@ -7,7 +7,7 @@
           [struct basic-block ([info dict?]
                                [body any/c])]))
 
-(define (generate-block #:body [body empty])
+(define (generate-block #:body [body #f])
   (define label (gensym 'block))
   (define block (basic-block empty body))
   (values label block))

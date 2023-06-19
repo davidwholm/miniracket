@@ -6,7 +6,8 @@
 
 (provide (contract-out
           ;; flattens the body of program into a sequence of c-var
-          ;; statements, and creates basic blocks
+          ;; statements, and creates basic blocks; prelude and conclusion blocks are created,
+          ;; although empty
           [explicate-control (-> @program? @program?)]))
 
 (require "ast.rkt"
@@ -121,8 +122,17 @@
 (define (explicate-control program)
   (match program
     [(@program info body)
+     (define-values (prelude-label prelude-block) (generate-block))
+     (define-values (conclusion-label conclusion-block) (generate-block))
      (match-define (explicated tail blocks) (explicate-tail body empty))
-     (define-values (entry-point block) (generate-block #:body tail))
-     (define blocks/entry (dict-set blocks entry-point block))
-     (@program (dict-set info 'entry-point entry-point)
-               blocks/entry)]))
+     (define-values (entry-label entry-block) (generate-block #:body tail))
+     (define info/prelude+entry+conclusion (dict-set* info
+                                                      'prelude prelude-label
+                                                      'entry entry-label
+                                                      'conclusion conclusion-label))
+     (define blocks/prelude+entry+conclusion (dict-set* blocks
+                                                      prelude-label prelude-block
+                                                      entry-label entry-block
+                                                      conclusion-label conclusion-block))
+     (@program info/prelude+entry+conclusion
+               blocks/prelude+entry+conclusion)]))

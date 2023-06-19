@@ -82,30 +82,32 @@
            (@set cc (@register 'al))
            (@instruction 'movzbq (list (@register 'al) dst)))]))
 
-(define (select-tail tail)
+(define (select-tail tail conclusion-label)
   (match tail
     [(? @if?)
      (select-conditional tail)]
     [(@sequence stmt tail)
      (define stmt/selected (select-stmt stmt))
-     (define tail/selected (select-tail tail))
+     (define tail/selected (select-tail tail conclusion-label))
      (append stmt/selected tail/selected)]
     [(@return val)
      (define assign-to-rax (select-stmt (@assignment (@register 'rax) val)))
-     (define jump-to-conclusion (@jump 'conclusion))
-     (append assign-to-rax jump-to-conclusion)]))
+     (define jump-to-conclusion (@jump conclusion-label))
+     (append assign-to-rax jump-to-conclusion)]
+    [non-processable non-processable]))
 
-(define (select-instructions-in-blocks blocks)
+(define (select-instructions-in-blocks blocks conclusion-label)
   (for/fold ([blocks/selected empty])
             ([(label block) (in-dict blocks)])
     (match block
       [(basic-block info tail)
-       (define tail/selected-instructions (flatten (select-tail tail)))
+       (define tail/selected-instructions (select-tail tail conclusion-label))
        (dict-set blocks/selected label (basic-block info
                                                     tail/selected-instructions))])))
 
 (define (select-instructions program)
   (match program
     [(@program info blocks)
-     (define blocks^ (select-instructions-in-blocks blocks))
+     (define conclusion-label (dict-ref info 'conclusion))
+     (define blocks^ (select-instructions-in-blocks blocks conclusion-label))
      (@program info blocks^)]))

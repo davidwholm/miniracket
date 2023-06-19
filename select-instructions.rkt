@@ -30,7 +30,9 @@
   (match-define (@if cmp (@goto thn) (@goto els)) conditional)
   (match cmp
     [(@primitive (comparator cc) (list (operand op1) (operand op2)))
-     (list (@instruction 'cmpq (list op2 op1)) (@jumpif cc thn) (@jump els))]))
+     (list (@instruction 'cmpq (list op2 op1))
+           (@jumpif cc thn)
+           (@jump els))]))
 
 (define (comparator? op)
   (member op '(eq? < <= > >=)))
@@ -56,7 +58,8 @@
     [(@primitive 'not (list (== dst))) ; x = not x
      (list (@instruction 'xorq (list (@immediate 1) dst)))]
     [(@primitive 'not (list (operand op))) ; x = not y
-     (list (@instruction 'movq (list op dst)) (@instruction 'xorq (list (@immediate 1) dst)))]
+     (list (@instruction 'movq (list op dst))
+           (@instruction 'xorq (list (@immediate 1) dst)))]
     [(operand op) ; x = y | x = 23
      (list (@instruction 'movq (list op dst)))] 
     [(@primitive '- (list (== dst))) ; x = - x
@@ -76,7 +79,8 @@
     [(@primitive '- (list (== dst) (operand op))) ; x = x - a
      (list (@instruction 'subq (list op dst)))]
     [(@primitive '- (list (operand op1) (operand op2))) ; x = a - b
-     (list (@instruction 'movq (list op1 dst)) (@instruction 'subq (list op2 dst)))]
+     (list (@instruction 'movq (list op1 dst))
+           (@instruction 'subq (list op2 dst)))]
     [(@primitive (comparator cc) (list (operand op1) (operand op2))) ;; x = a < b
      (list (@instruction 'cmpq (list op2 op1))
            (@set cc (@register 'al))

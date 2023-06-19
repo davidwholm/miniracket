@@ -14,16 +14,6 @@
          graph
          (for-syntax syntax/parse))
 
-(define (expand-bytereg bytereg)
-  (match-define (@register name) bytereg)
-  (match name
-    [(or 'al 'ah) (@register 'rax)]))
-
-(define-match-expander expanded-bytereg
-  (syntax-parser
-    [(_ pattern ...)
-     #'(app expand-bytereg pattern ...)]))
-
 ;; collect-conflicts : instruction -> ((list (or @variable @register)) -> (list (pair (or @variable @register) (or @variable @register))))
 
 ;; take an instruction and return a function that applied to a set of
@@ -34,7 +24,7 @@
 (define (collect-conflicts instruction)
   (match instruction
     [(or (@instruction 'movq (list (location src) (location dst)))
-         (@instruction 'movzbq (list (expanded-bytereg (location src))
+         (@instruction 'movzbq (list (expanded-byteregister src)
                                      (location dst))))
      (lambda (after)
        (displayln src)

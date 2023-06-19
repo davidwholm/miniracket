@@ -5,19 +5,43 @@
 ;; instructions
 
 (provide location
+         expanded-byteregister
          callee-saved-registers
          (contract-out
           ;; computes the set of locations an instruction reads from
-          [read-set (-> (or/c @jump? @jumpif? @instruction? @call?) (set/c (or/c @variable? @register?)))]
+          [read-set (-> (or/c @jump?
+                              @jumpif?
+                              @instruction?
+                              @set?
+                              @call?)
+                        (set/c (or/c @variable? @register?)))]
           ;; computes the set of locations an instruction writes to
-          [write-set (-> (or/c @jump? @jumpif? @instruction? @call?) (set/c (or/c @variable? @register?)))]))
+          [write-set (-> (or/c @jump?
+                               @jumpif?
+                               @instruction?
+                               @set?
+                               @call?)
+                         (set/c (or/c @variable? @register?)))]))
 
 (require "ast.rkt"
          (for-syntax syntax/parse))
 
+(define location?
+  (disjoin @register? @variable?))
+
 (define-match-expander location
   (syntax-parser
-    [(_ pattern ...) #'(and (or (@register _) (@variable _)) pattern ...)]))
+    [(_ pattern ...) #'(? location? pattern ...)]))
+
+(define (expand-byteregister bytereg)
+  (match-define (@register name) bytereg)
+  (match name
+    [(or 'al 'ah) (@register 'rax)]))
+
+(define-match-expander expanded-byteregister
+  (syntax-parser
+    [(_ pattern ...)
+     #'(? @register? (app expand-byteregister pattern ...))]))
 
 ;; list of callee saved registers, that is, registers that the callee
 ;; has the responsibility of stashing away if being used
@@ -49,22 +73,44 @@
 
 (define (read-set instruction)
   (match instruction
-    [(@instruction 'movq (list (and read (or (@variable _) (@register _))) _)) (set read)]
-    [(@instruction 'negq (list read)) (set read)]
-    [(@instruction (or 'addq 'subq)
-                   (list (and read-a (or (@variable _) (@register _)))
-                         read-b)) ; read-b is always a location (cannot write to immediate)
+    [(or (@instruction 'movq (list (location read) _))
+         (@instruction 'movzbq (list (expanded-byteregister read) _)))
+     (set read)]
+    [(@instruction 'cmpq (list (location read-a)
+                               (location read-b)))
      (set read-a read-b)]
-    [(@instruction (or 'addq 'subq) (list _ read)) (set read)]
-    [(@call label arity) (list->set (take argument-passing-registers arity))]
-    [instruction/no-reads (set)]))
+    [(@instruction 'cmpq (or (list (location read)
+                                   _)
+                             (list _
+                                   (location read))))
+     (set read)]
+    [(@instruction 'negq (list (location read)))
+     (set read)]
+    [(@instruction (or 'addq 'subq)
+                   (list (location read-a)
+                         (location read-b)))
+     (set read-a read-b)]
+    [(@instruction (or 'addq 'subq) (list _ (location read)))
+     (set read)]
+    [(@call label arity)
+     (list->set (take argument-passing-registers arity))]
+    [instruction/no-reads
+     (set)]))
 
 ;; compute the list of locations an instruction writes to
 
 ;; write-set : instruction -> (listof (or register variable))
 (define (write-set instruction)
   (match instruction
-    [(@instruction (or 'movq 'addq 'subq) (list _ written)) (set written)]
-    [(@instruction 'negq (list written)) (set written)]
-    [(@call label arity) (list->set caller-saved-registers)]
-    [instruction/no-writes (set)]))
+    [(@instruction (or 'movzbq 'movq 'addq 'subq) (list _ (location written)))
+     (set written)]
+    [(@instruction 'cmpq (list _ _))
+     (set (@register 'rax))]
+    [(@set cc byteregister)
+     (set (expand-byteregister byteregister))]
+    [(@instruction 'negq (list (location written)))
+     (set written)]
+    [(@call label arity)
+     (list->set caller-saved-registers)]
+    [instruction/no-writes
+     (set)]))

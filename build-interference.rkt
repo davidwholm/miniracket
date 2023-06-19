@@ -27,7 +27,6 @@
          (@instruction 'movzbq (list (expanded-byteregister src)
                                      (location dst))))
      (lambda (after)
-       (displayln src)
        ;; for a move instruction, it conflicts with any live locations
        ;; written to, UNLESS they happen to be overwritten with the
        ;; value of the same live location, in which case they hold the

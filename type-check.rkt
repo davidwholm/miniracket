@@ -48,60 +48,84 @@
 ;; iterate over the list of expressions and collect the modified
 ;; expressions and corresponding types
 
-(define (collect-modified/types exprs env)
-  (for/fold ([m empty] [t empty] #:result (values (reverse m) (reverse t)))
+(define (type-check-expressions exprs env)
+  (for/fold ([typed* (typed empty empty empty)])
             ([expr exprs])
-    (match-define (typed modified type locals) ((type-check-expr env) expr))
-    (values (cons modified m) (cons type t))))
+    (match-define (typed modified type locals) (type-check-expression expr env))
+    (match-define (typed m t l) typed*)
+    (struct-copy typed typed*
+                 [modified (append m (list modified))]
+                 [type (append t (list type))]
+                 [locals (append l locals)])))
 
-;; type-check-expr : env -> expr -> typed
+;; type-check-expr : expr -> env -> typed
 
 ;; type check an expression in the context of an environment, and
 ;; return a typed structure that contains the possibly modified
 ;; expression, its type and any types of local variables if present
 
-(define ((type-check-expr env) expr)
+(define (type-check-expression expr env)
   (match expr
     [(@variable x)
-     (define type (dict-ref env x))
-     (typed (@variable x) type empty)]
+     (typed (@variable x) (dict-ref env x) empty)]
+    [(@begin es)
+     (match-define (typed modified-es es-types es-locals) (type-check-expressions es env))
+     (typed (@begin modified-es)
+            (if (empty? es-types) 'Void (last es-types))
+            es-locals)]
+    [(@get! var)
+     (typed (@get! var)
+            (dict-ref env var)
+            empty)]
+    [(@while cnd body)
+     (match-define (typed modified-cnd cnd-type cnd-locals) (type-check-expression cnd env))
+     (match-define (typed modified-body body-type body-locals) (type-check-expression body env))
+     (check-type-equal? cnd-type 'Bool)
+     (typed (@while modified-cnd modified-body)
+            'Void
+            (append cnd-locals body-locals))]
+    [(@set! var rhs)
+     (match-define (typed modified-rhs rhs-type rhs-locals) (type-check-expression rhs env))
+     (typed (@set! var modified-rhs)
+            'Void
+            rhs-locals)]
+    [(@void)
+     (typed (@void) 'Void empty)]
     [(@integer n) (typed (@integer n) 'Int empty)]
     [(@boolean b) (typed (@boolean b) 'Bool empty)]
     [(@let var rhs body)
-     (match-define (typed modified-rhs rhs-type rhs-locals) ((type-check-expr env) rhs))
+     (match-define (typed modified-rhs rhs-type rhs-locals) (type-check-expression rhs env))
      (match-define (typed modified-body body-type body-locals)
-       ((type-check-expr (dict-set env var rhs-type)) body))
-     (define locals (append rhs-locals body-locals))
+       (type-check-expression body (dict-set env var rhs-type)))
      (typed (@let var modified-rhs modified-body)
             body-type
-            (dict-set locals var rhs-type))]
+            (dict-set (append rhs-locals body-locals) var rhs-type))]
     [(@if cnd thn els)
-     (match-define (typed modified-cnd cnd-type cnd-locals) ((type-check-expr env) cnd))
-     (match-define (typed modified-thn thn-type thn-locals) ((type-check-expr env) thn))
-     (match-define (typed modified-els els-type els-locals) ((type-check-expr env) els))
+     (match-define (typed modified-cnd cnd-type cnd-locals) (type-check-expression cnd env))
+     (match-define (typed modified-thn thn-type thn-locals) (type-check-expression thn env))
+     (match-define (typed modified-els els-type els-locals) (type-check-expression els env))
      (check-type-equal? cnd-type 'Bool)
      (check-type-equal? thn-type els-type)
-     (define locals (append cnd-locals thn-locals els-locals))
      (typed (@if modified-cnd modified-thn modified-els)
             els-type
-            locals)]
+            (append cnd-locals thn-locals els-locals))]
     [(@primitive 'eq? (list e1 e2))
-     (match-define (typed modified-e1 e1-type e1-locals) ((type-check-expr env) e1))
-     (match-define (typed modified-e2 e2-type e2-locals) ((type-check-expr env) e2))
+     (match-define (typed modified-e1 e1-type e1-locals) (type-check-expression e1 env))
+     (match-define (typed modified-e2 e2-type e2-locals) (type-check-expression e2 env))
      (check-type-equal? e1-type e2-type)
-     (define locals (append e1-locals e2-locals))
-     (typed (@primitive 'eq? (list modified-e1 modified-e2)) 'Bool locals)]
+     (typed (@primitive 'eq? (list modified-e1 modified-e2)) 'Bool (append e1-locals e2-locals))]
     [(@primitive op args)
-     (define-values (modified-args arg-types) (collect-modified/types args env))
+     (match-define (typed modified-args arg-types arg-locals) (type-check-expressions args env))
      (match-define (function-type expected-types return-type) (dict-ref primitive-types op))
      (for ([actual-type arg-types] [expected-type expected-types])
        (check-type-equal? actual-type expected-type))
-     (typed (@primitive op modified-args) return-type empty)]))
+     (typed (@primitive op modified-args) return-type arg-locals)]))
 
 ;; type-check : program -> program
 
 (define (type-check program)
   (match program
     [(@program info body)
-     (match-define (typed modified-body body-type body-locals) ((type-check-expr empty) body))
-     (@program (dict-set info 'locals-types body-locals) modified-body)]))
+     (match-define (typed modified-body body-type body-locals) (type-check-expression body empty))
+     (@program (dict-set info 'locals-types body-locals)
+               modified-body)]))

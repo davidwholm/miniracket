@@ -2,7 +2,7 @@
 
 ;; the module implements some utilities
 
-(provide until)
+(provide until while)
 
 (require (for-syntax syntax/parse))
 
@@ -12,6 +12,16 @@
      #'(let loop ()
          (cond
            [(not cnd)
+            body ...
+            (loop)]
+           [else (~? result (void))]))]))
+
+(define-syntax (while stx)
+  (syntax-parse stx
+    [(_ cnd:expr (~optional (~seq #:result result:expr)) body:expr ...+)
+     #'(let loop ()
+         (cond
+           [cnd
             body ...
             (loop)]
            [else (~? result (void))]))]))

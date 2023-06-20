@@ -106,8 +106,8 @@
      (set written)]
     [(@instruction 'cmpq (list _ _))
      (set (@register 'rax))]
-    [(@set cc byteregister)
-     (set (expand-byteregister byteregister))]
+    [(@set cc (expanded-byteregister written))
+     (set written)]
     [(@instruction 'negq (list (location written)))
      (set written)]
     [(@call label arity)

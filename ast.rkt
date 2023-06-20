@@ -12,11 +12,18 @@
           [struct @if ([cnd any/c]
                        [thn any/c]
                        [els any/c])]
+          [struct @while ([cnd any/c]
+                          [body any/c])]
+          [struct @set! ([var symbol?]
+                         [val any/c])]
+          [struct @get! ([var symbol?])]
+          [struct @begin ([es (listof any/c)])]
           [struct @primitive ([op symbol?]
                               [args (listof any/c)])]
           [struct @integer ([n integer?])]
           [struct @variable ([x symbol?])]
           [struct @boolean ([b boolean?])]
+          [struct @void ()]
           ;; c
           [struct @goto ([label symbol?])]
           [struct @return ([val any/c])]
@@ -48,11 +55,16 @@
 
 ;; l
 (struct @let (var rhs body) #:transparent)
+(struct @while (cnd body) #:transparent)
+(struct @set! (var val) #:transparent)
+(struct @get! (var) #:transparent)
+(struct @begin (es) #:transparent)
 (struct @if (cnd thn els) #:transparent)
 (struct @primitive (op args) #:transparent)
 (struct @integer (n) #:transparent)
 (struct @variable (x) #:transparent)
 (struct @boolean (b) #:transparent)
+(struct @void () #:transparent)
 
 ;; c
 (struct @goto (label) #:transparent)

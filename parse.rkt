@@ -17,6 +17,10 @@
   (match sexp
     [`(let ([,(? symbol? x) ,rhs]) ,body) (@let x (parse-sexp rhs) (parse-sexp body))]
     [`(if ,cnd ,thn ,els) (@if (parse-sexp cnd) (parse-sexp thn) (parse-sexp els))]
+    [`(while ,cnd ,body) (@while (parse-sexp cnd) (parse-sexp body))]
+    [`(begin ,es ..1)
+     (@begin (map parse-sexp es))]
+    [`(set! ,(? symbol? var) ,val) (@set! var (parse-sexp val))]
     [`(,operator ,operands ...) (@primitive operator (map parse-sexp operands))]
     [(? boolean? b) (@boolean b)]
     [(? symbol? x) (@variable x)]

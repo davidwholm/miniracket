@@ -30,5 +30,5 @@
 (define (build-control-flow program)
   (match program
     [(@program info blocks)
-     (define graph (build-control-flow-graph blocks))
-     (@program (dict-set info 'control-flow graph) blocks)]))
+     (@program (dict-set info 'control-flow (build-control-flow-graph blocks))
+               blocks)]))

@@ -41,7 +41,7 @@
 
 (define (check-type-equal? actual expected)
   (unless (equal? actual expected)
-    (error 'type-check (format "expected type ~a but got ~a" expected actual))))
+    (raise-user-error 'type-check "expected form of type '~a' but got '~a'" expected actual)))
 
 ;; collect-modified/types : (listof expr) -> env -> (values (listof expr) (listof symbol))
 
@@ -49,14 +49,18 @@
 ;; expressions and corresponding types
 
 (define (type-check-expressions exprs env)
-  (for/fold ([typed* (typed empty empty empty)])
+  (for/fold ([typed* (typed empty empty empty)]
+             #:result (struct-copy typed typed*
+                                   [modified (reverse (typed-modified typed*))]
+                                   [type (reverse (typed-type typed*))]
+                                   [locals (reverse (typed-locals typed*))]))
             ([expr exprs])
     (match-define (typed modified type locals) (type-check-expression expr env))
     (match-define (typed m t l) typed*)
     (struct-copy typed typed*
-                 [modified (append m (list modified))]
-                 [type (append t (list type))]
-                 [locals (append l locals)])))
+                 [modified (cons modified m)]
+                 [type (cons type t)]
+                 [locals (append locals l)])))
 
 ;; type-check-expr : expr -> env -> typed
 

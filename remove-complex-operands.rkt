@@ -14,8 +14,6 @@
 
 (require "ast.rkt")
 
-;; collect-atoms/temporaries : (list expression) -> (values (list atom) (dict symbol complex))
-
 ;; iterate a list of expressions and collect the corresponding atomic
 ;; expressions and any generated temporary variables with their
 ;; accompanying complex expression
@@ -28,35 +26,32 @@
     (define-values (atom^ temporaries^) (simplify expr))
     (values (cons atom^ atoms) (append temporaries^ temporaries))))
 
-;; simple? : expression -> boolean
-
-;; determine whether the given expression is already simplified
-
-(define simple?
-  (disjoin @integer? @variable? @boolean? @void?))
-
-;; simplify : expression -> (values atom (dict symbol complex))
-
 ;; simplify an expression into an atomic expression, generating
 ;; necessary temporary variables mapped to any corresponding complex
 ;; expression
 
 (define (simplify expr)
   (match expr
-    [(? simple?) (values expr empty)]
+    [(and (or (@integer _)
+              (@variable _)
+              (@boolean _)
+              (@void))
+          simple)
+     (values simple empty)]
     [(@get! var)
      (define tmp (gensym 'tmp))
      (values (@variable tmp) (dict-set empty tmp (@variable var)))]
     [(@set! var rhs)
      (define tmp (gensym 'tmp))
-     (values (@variable tmp) (dict-set empty tmp (@set! var (remove-complex rhs))))]
+     (values (@variable tmp) (dict-set empty tmp (@set! var (remove-complex-operands* rhs))))]
     [(@while cnd body)
      (define tmp (gensym 'tmp))
-     (values (@variable tmp) (dict-set empty tmp (@while (remove-complex cnd)
-                                                         (remove-complex body))))]
-    [(@begin es)
+     (values (@variable tmp) (dict-set empty tmp (@while (remove-complex-operands* cnd)
+                                                         (remove-complex-operands* body))))]
+    [(@begin effs body)
      (define tmp (gensym 'tmp))
-     (values (@variable tmp) (dict-set empty tmp (@begin (map remove-complex es))))]
+     (values (@variable tmp) (dict-set empty tmp (@begin (map remove-complex-operands* effs)
+                                                         (remove-complex-operands* body))))]
     [(@primitive op args)
      (define tmp (gensym 'tmp))
      (define-values (simplified-args temporaries) (collect-atoms/temporaries args))
@@ -64,41 +59,43 @@
     [(@if cnd thn els)
      (define tmp (gensym 'tmp))
      (values (@variable tmp)
-             (dict-set empty tmp (@if (remove-complex cnd)
-                                      (remove-complex thn)
-                                      (remove-complex els))))]
+             (dict-set empty tmp (@if (remove-complex-operands* cnd)
+                                      (remove-complex-operands* thn)
+                                      (remove-complex-operands* els))))]
     [(@let var rhs body)
      (define tmp (gensym 'tmp))
      (values (@variable tmp)
              (dict-set empty tmp (@let var
-                                       (remove-complex rhs)
-                                       (remove-complex body))))]))
-
-;; remove-complex-operands* : expression -> expression
+                                       (remove-complex-operands* rhs)
+                                       (remove-complex-operands* body))))]))
 
 ;; take an expression and return it with any complex operands removed
 
-(define (remove-complex expr)
+(define (remove-complex-operands* expr)
   (match expr
-    [(? simple? simple)
+    [(and (or (@integer _)
+              (@variable _)
+              (@boolean _)
+              (@void))
+          simple)
      simple]
     [(@get! var)
      (@get! var)]
     [(@set! var rhs)
-     (@set! var (remove-complex rhs))]
+     (@set! var (remove-complex-operands* rhs))]
     [(@if cnd thn els)
-     (@if (remove-complex cnd)
-          (remove-complex thn)
-          (remove-complex els))]
-    [(@begin es)
-     (@begin (map remove-complex es))]
+     (@if (remove-complex-operands* cnd)
+          (remove-complex-operands* thn)
+          (remove-complex-operands* els))]
+    [(@begin effs body)
+     (@begin (map remove-complex-operands* effs) (remove-complex-operands* body))]
     [(@while cnd body)
-     (@while (remove-complex cnd)
-             (remove-complex body))]
+     (@while (remove-complex-operands* cnd)
+             (remove-complex-operands* body))]
     [(@let var rhs body)
      (@let var
-           (remove-complex rhs)
-           (remove-complex body))]
+           (remove-complex-operands* rhs)
+           (remove-complex-operands* body))]
     [(@primitive op args)
      (define-values (simplified-args temporaries) (collect-atoms/temporaries args))
      (for/fold ([expr/lifted-temporaries (@primitive op simplified-args)])
@@ -108,5 +105,4 @@
 (define (remove-complex-operands program)
   (match program
     [(@program info body)     
-     (@program info
-               (remove-complex body))]))
+     (@program info (remove-complex-operands* body))]))

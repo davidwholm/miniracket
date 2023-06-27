@@ -4,12 +4,9 @@
 ;; abstract syntax tree
 
 (provide (contract-out
-          ;; parses a s-expression into a program
-          [parse (-> any/c @program?)]))
+          [parse (-> (or/c pair? list?) @program?)]))
 
 (require "ast.rkt")
-
-;; parse-sexp : sexp -> (or @let @primitive @integer @variable)
 
 ;; take a s-expression and parse it into an AST
 
@@ -18,8 +15,8 @@
     [`(let ([,(? symbol? x) ,rhs]) ,body) (@let x (parse-sexp rhs) (parse-sexp body))]
     [`(if ,cnd ,thn ,els) (@if (parse-sexp cnd) (parse-sexp thn) (parse-sexp els))]
     [`(while ,cnd ,body) (@while (parse-sexp cnd) (parse-sexp body))]
-    [`(begin ,es ..1)
-     (@begin (map parse-sexp es))]
+    [`(begin ,effs ... ,body)
+     (@begin (map parse-sexp effs) (parse-sexp body))]
     [`(set! ,(? symbol? var) ,val) (@set! var (parse-sexp val))]
     [`(,operator ,operands ...) (@primitive operator (map parse-sexp operands))]
     [(? boolean? b) (@boolean b)]

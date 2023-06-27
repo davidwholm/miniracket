@@ -7,44 +7,42 @@
 
 (require "ast.rkt")
 
-;; shrink-expression : expression -> expression
-
 ;; desugar primitive 'and' and 'or' expressions into corresponding if
 ;; expressions
 
-(define non-shrinkable?
-  (disjoin @variable? @integer? @boolean?))
-
-(define (shrink-expression expr)
+(define (shrink* expr)
   (match expr
-    [(? non-shrinkable? non-shrinkable)
+    [(and (or (@variable _)
+              (@integer _)
+              (@boolean _))
+          non-shrinkable)
      non-shrinkable]
-    [(@begin es)
-     (@begin (map shrink-expression es))]
+    [(@begin effs body)
+     (@begin (map shrink* effs) (shrink* body))]
     [(@while cnd body)
-     (@while (shrink-expression cnd) (shrink-expression body))]
+     (@while (shrink* cnd) (shrink* body))]
     [(@set! var rhs)
-     (@set! var (shrink-expression rhs))]
+     (@set! var (shrink* rhs))]
     [(@primitive 'and (list e1 e2))
-     (@if (shrink-expression e1)
-          (shrink-expression e2)
+     (@if (shrink* e1)
+          (shrink* e2)
           (@boolean #f))]
     [(@primitive 'or (list e1 e2))
-     (@if (shrink-expression e1)
+     (@if (shrink* e1)
           (@boolean #t)
-          (shrink-expression e2))]
+          (shrink* e2))]
     [(@primitive op args)
-     (@primitive op (map shrink-expression args))]
+     (@primitive op (map shrink* args))]
     [(@if cnd thn els)
-     (@if (shrink-expression cnd)
-          (shrink-expression thn)
-          (shrink-expression els))]
+     (@if (shrink* cnd)
+          (shrink* thn)
+          (shrink* els))]
     [(@let var rhs body)
      (@let var
-           (shrink-expression rhs)
-           (shrink-expression body))]))
+           (shrink* rhs)
+           (shrink* body))]))
 
 (define (shrink program)
   (match program
     [(@program info body)
-     (@program info (shrink-expression body))]))
+     (@program info (shrink* body))]))

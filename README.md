@@ -13,6 +13,7 @@ primitive       := (primitive-op expr*)
 primitive-op    := + | - | read | eq? | < | <= | > | >= | and | or | not
 begin           := (begin expr* expr)
 while           := (while expr expr)
+set!            := (set! identifier expr)
 void            := (void)
 ```
 

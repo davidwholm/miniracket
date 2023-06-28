@@ -33,22 +33,31 @@
            (@instruction 'cmpq (list op1 (@register 'rax))))]
     [_ (list instruction)]))
 
-;; trivial-move? : instruction -> bool
-
-(define (trivial-move? instruction)
-  (match instruction
-    [(@instruction 'movq (list (and arg (or (@variable _)
-                                            (@register _)
-                                            (@dereference _ _))) arg))
-     #t]
-    [_ #f]))
-
 ;; optimize-instructions : (list instruction) -> (list instruction)
 
 (define (optimize-instructions instructions)
-  (for/list ([instruction instructions]
-             #:when (not (trivial-move? instruction)))
-    instruction))
+  (match instructions
+    [(== empty) empty]
+    ;; move x, x
+    [(list* (@instruction 'movq (list (and (or (@variable _)
+                                               (@register _)
+                                               (@dereference _ _)) arg)
+                                      arg))
+            instructions)
+     (optimize-instructions instructions)]
+    ;; move x, y
+    ;; move y, x
+    [(list* (@instruction 'movq (list (and (or (@variable _)
+                                               (@register _)
+                                               (@dereference _ _)) arg1)
+                                      (and (or (@variable _)
+                                               (@register _)
+                                               (@dereference _ _)) arg2)))
+            (@instruction 'movq (list arg2 arg1))
+            instructions)
+     (optimize-instructions instructions)]
+    [(list* instruction instructions)
+     (list* instruction (optimize-instructions instructions))]))
 
 (define (patch-instructions-in-blocks blocks)
   (for/fold ([blocks/patched empty])

@@ -21,7 +21,9 @@
                               (@instruction 'pushq used)))
   (define adjust-rsp (@instruction 'subq (list (@immediate stack-size) (@register 'rsp))))
   (define jmp-to-code (@jump entry-label))
-  `(,stash-rbp ,set-rbp ,@stash-used-callee ,adjust-rsp ,jmp-to-code))
+  `(,stash-rbp ,set-rbp ,@stash-used-callee ,@(if (zero? stack-size)
+                                                  empty
+                                                  (list adjust-rsp)) ,jmp-to-code))
 
 ;; generate-conclusion : integer -> (list @register) -> (list instruction)
 
@@ -31,7 +33,9 @@
                                 (@instruction 'popq used)))
   (define restore-rbp (@instruction 'popq (list (@register 'rbp))))
   (define return (@instruction 'retq empty))
-  `(,adjust-rsp ,@restore-used-callee ,restore-rbp ,return))
+  `(,@(if (zero? stack-size)
+          empty
+          (list adjust-rsp)) ,@restore-used-callee ,restore-rbp ,return))
 
 ;; align-stack : integer -> integer
 

@@ -40,8 +40,8 @@
   ;; block containing a conditional that either jumps to the loop body
   ;; or continues on to the continuation; second, a block containing
   ;; the loop body itself
-  (define loop-header-label (gensym 'loop-header))
-  (define loop-body-label (gensym 'loop-body))
+  (define loop-header-label (gensym 'loop_header))
+  (define loop-body-label (gensym 'loop_body))
   (match-define (explicated if-cnd blocks/cnd) (explicate-pred cnd (@goto loop-body-label) cont blocks))
   (define loop-header-block (basic-block empty if-cnd))
   (match-define (explicated body-eff blocks/body) (explicate-effect body

@@ -5,7 +5,7 @@
 (provide (all-defined-out))
 
 ;; generic program struct, holding metadata in the info field and the actual program in the body field
-(struct @program (info body))
+(struct @program (info body) #:transparent)
 
 ;; l
 (struct @let (var rhs body))

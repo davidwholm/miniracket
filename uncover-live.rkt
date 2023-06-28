@@ -12,52 +12,60 @@
 (require "ast.rkt"
          "basic-block.rkt"
          "location.rkt"
-         graph)
+         graph
+         data/queue)
 
-;; reverse-topological-order : graph -> graph
+;; (analyze-liveness label-in-processing blocks live-after-approximation live-before)
+(define (analyze-liveness label blocks label->live)
+  (match-define (basic-block _ instructions) (dict-ref blocks label))
+  (define (analyze instructions)
+    (match instructions
+      [(== empty) (list (set))]
+      [(list* instruction instructions)
+       (match-define (list* after0 after*) (analyze instructions))
+       (define live/not-written (set-subtract after0 (write-set instruction)))
+       (define read (read-set instruction))
+       (define before (match instruction
+                        [(@jump label) (dict-ref label->live label)]
+                        [(@jumpif _ label)
+                         (set-union (dict-ref label->live label)
+                                    after0)]
+                        [_ (set-union live/not-written read)]))
+       (list* before after0 after*)]))
+  (analyze instructions))
 
-(define (reverse-topological-order graph)
-  (define transposed (transpose graph))
-  (define topologically-sorted (tsort transposed))
-  topologically-sorted)
+(define (make-worklist labels)
+  (define worklist (make-queue))
+  (for ([label labels])
+    (enqueue! worklist label))
+  worklist)
 
-;; uncover-live* : (list instruction) -> (list (set (or @variable @register)))
-
-;; live-after(n) = ∅
-;; live-after(k) = live-before(k + 1)
-;; live-before(k) = (live-after(k) – W(k)) U R(k)
-
-;; compute the list of sets of live variables at (between) any given program point
-(define (uncover-live-in-instructions instructions label->live)
-  (match instructions
-    [(== empty) (list (set))]
-    [(list* instruction instructions)
-     (match-define (list* after0 after*) (uncover-live-in-instructions instructions label->live))
-     (define live/not-written (set-subtract after0 (write-set instruction)))
-     (define read (read-set instruction))
-     (define before
-       (match instruction
-         [(@jump label) (dict-ref label->live label)]
-         [(@jumpif cc label) (set-union (dict-ref label->live label)
-                                        after0)]
-         [non-jump (set-union live/not-written read)]))
-     (list* before after0 after*)]))
-
-(define (uncover-live-in-blocks blocks block-order)
-  (for/fold ([blocks/live empty]
-             [label->live empty]
-             #:result blocks/live)
-            ([block block-order])
-    (match-define (basic-block info instructions) (dict-ref blocks block))
-    (define live (uncover-live-in-instructions instructions label->live))
-    (define block^ (basic-block (dict-set info 'live live) instructions))
-    (values (dict-set blocks/live block block^)
-            (dict-set label->live block (first live)))))
+(define (analyze-dataflow graph blocks)
+  ;; graph is the transposed control-flow graph (directed edges from
+  ;; successors to predecessors).
+  (define live-before (for/list ([label (in-vertices graph)])
+                        (cons label (set))))
+  (define worklist (make-worklist (get-vertices graph)))
+  (define (analyze live-before blocks)
+    (cond
+      [(queue-empty? worklist) blocks]
+      [else
+       (define label-in-processing (dequeue! worklist))
+       (match-define (and (list* before _) liveness)
+         (analyze-liveness label-in-processing blocks live-before))
+       (unless (equal? before (dict-ref live-before label-in-processing))
+         (for ([jump-source (in-neighbors graph label-in-processing)])
+           (enqueue! worklist jump-source)))
+       (analyze (dict-set live-before label-in-processing before)
+                (dict-update blocks label-in-processing
+                             (match-lambda
+                               [(basic-block info instructions)
+                                (basic-block (dict-set info 'liveness liveness)
+                                             instructions)])))]))
+  (analyze live-before blocks))
 
 (define (uncover-live program)
   (match program
     [(@program info blocks)
-     (define control-flow (dict-ref info 'control-flow))
-     (define block-order (reverse-topological-order control-flow))
-     (define blocks^ (uncover-live-in-blocks blocks block-order))
-     (@program info blocks^)]))
+     (@program info
+               (analyze-dataflow (transpose (dict-ref info 'control-flow)) blocks))]))

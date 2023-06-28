@@ -8,7 +8,7 @@
 (require "parse.rkt"
          "shrink.rkt"
          "uniquify.rkt"
-         "uncover-set.rkt"
+         "uncover-get.rkt"
          "remove-complex-operands.rkt"
          "type-check.rkt"
          "explicate-control.rkt"
@@ -32,22 +32,11 @@
       remove-complex-operands
       type-check
       explicate-control
-      ;; select-instructions
-      ;; build-control-flow
-      ;; uncover-live
-      ;; build-interference
-      ;; allocate-registers
-      ;; patch-instructions
-      ;; prelude-and-conclusion
-      ;; print-x86
-      ))
-
-(compile '(let ([x 10])
-            (+ (if (eq? x 10)
-                   (let ([y 10])
-                     (begin
-                       (while (> y 0)
-                              (set! y (- y 1)))
-                       y))
-                   20)
-               32)))
+      select-instructions
+      build-control-flow
+      uncover-live
+      build-interference
+      allocate-registers
+      patch-instructions
+      prelude-and-conclusion
+      print-x86))

@@ -9,10 +9,9 @@
 (provide (contract-out [build-interference (-> @program? @program?)]))
 
 (require "ast.rkt"
-         "basic-block.rkt"
          "location.rkt"
-         graph
-         (for-syntax syntax/parse))
+         "basic-block.rkt"
+         graph)
 
 ;; collect-conflicts : instruction -> ((list (or @variable @register)) -> (list (pair (or @variable @register) (or @variable @register))))
 
@@ -23,9 +22,16 @@
 
 (define (collect-conflicts instruction)
   (match instruction
-    [(or (@instruction 'movq (list (location src) (location dst)))
-         (@instruction 'movzbq (list (expanded-byteregister src)
-                                     (location dst))))
+    [(or (@instruction 'movq (list (and (or (@variable _)
+                                            (@register _))
+                                        src)
+                                   (and (or (@variable _)
+                                            (@register _))
+                                        dst)))
+         (@instruction 'movzbq (list (app expand-byteregister src)
+                                     (and (or (@variable _)
+                                              (@register _))
+                                          dst))))
      (lambda (after)
        ;; for a move instruction, it conflicts with any live locations
        ;; written to, UNLESS they happen to be overwritten with the
@@ -77,9 +83,9 @@
 
 (define (build-interference-graph blocks)
   (define graph (undirected-graph empty))
-  (for ([(label block) (in-dict blocks)])
+  (for ([(_ block) (in-dict blocks)])
     (match-define (basic-block block-info instructions) block)
-    (define live (dict-ref block-info 'live))
+    (define live (dict-ref block-info 'liveness))
     (add-interference-from-instructions! graph instructions live))
   graph)
 

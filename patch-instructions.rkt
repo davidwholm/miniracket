@@ -10,8 +10,7 @@
 (provide (contract-out [patch-instructions (-> @program? @program?)]))
 
 (require "ast.rkt"
-         "basic-block.rkt"
-         "location.rkt")
+         "basic-block.rkt")
 
 (define immediate-limit (expt 2 16))
 
@@ -32,13 +31,15 @@
     [(@instruction 'cmpq (list op1 (? @immediate? op2))) ; second operand of cmpq is an immediate
      (list (@instruction 'movq (list op2 (@register 'rax)))
            (@instruction 'cmpq (list op1 (@register 'rax))))]
-    [ok-instruction (list ok-instruction)]))
+    [_ (list instruction)]))
 
 ;; trivial-move? : instruction -> bool
 
 (define (trivial-move? instruction)
   (match instruction
-    [(@instruction 'movq (list (location arg) (location arg)))
+    [(@instruction 'movq (list (and arg (or (@variable _)
+                                            (@register _)
+                                            (@dereference _ _))) arg))
      #t]
     [_ #f]))
 
@@ -53,12 +54,12 @@
   (for/fold ([blocks/patched empty])
             ([(label block) (in-dict blocks)])
     (match-define (basic-block info instructions) block)
-    (define patched (append-map patch-instruction instructions))
-    (define optimized (optimize-instructions patched))
-    (dict-set blocks/patched label (basic-block info optimized))))
+    (dict-set blocks/patched
+              label
+              (basic-block info (optimize-instructions
+                                 (flatten (map patch-instruction instructions)))))))
 
 (define (patch-instructions program)
   (match program
     [(@program info blocks)
-     (define blocks^ (patch-instructions-in-blocks blocks))
-     (@program info blocks^)]))
+     (@program info (patch-instructions-in-blocks blocks))]))

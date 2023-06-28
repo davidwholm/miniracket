@@ -4,25 +4,22 @@
 ;; (registers, variables) and computing reads and writes occuring in
 ;; instructions
 
-(provide location
-         operand
-         callee-saved-registers
+(provide callee-saved-registers
+         expand-byteregister
          (contract-out
           ;; computes the set of locations an instruction reads from
-          [read-set (-> (or/c @jump? @instruction? @call?) (set/c (or/c @variable? @register?)))]
+          [read-set (-> any/c
+                        (set/c (or/c @variable? @register?)))]
           ;; computes the set of locations an instruction writes to
-          [write-set (-> (or/c @jump? @instruction? @call?) (set/c (or/c @variable? @register?)))]))
+          [write-set (-> any/c
+                         (set/c (or/c @variable? @register?)))]))
 
-(require "ast.rkt"
-         (for-syntax syntax/parse))
+(require "ast.rkt")
 
-(define-match-expander location
-  (syntax-parser
-    [(_ pattern ...) #'(and (or (@register _) (@variable _)) pattern ...)]))
-
-(define-match-expander operand
-  (syntax-parser
-    [(_ pattern ...) #'(and (or (@variable _) (@integer _)) pattern ...)]))
+(define (expand-byteregister bytereg)
+  (match-define (@register name) bytereg)
+  (match name
+    [(or 'al 'ah) (@register 'rax)]))
 
 ;; list of callee saved registers, that is, registers that the callee
 ;; has the responsibility of stashing away if being used
@@ -54,22 +51,72 @@
 
 (define (read-set instruction)
   (match instruction
-    [(@instruction 'movq (list (and read (or (@variable _) (@register _))) _)) (set read)]
-    [(@instruction 'negq (list read)) (set read)]
-    [(@instruction (or 'addq 'subq)
-                   (list (and read-a (or (@variable _) (@register _)))
-                         read-b)) ; read-b is always a location (cannot write to immediate)
+    [(@instruction 'movq (list (and (or (@register _)
+                                        (@variable _))
+                                    read)
+                               _))
+     (set read)]
+    [(or 
+      (@instruction 'movzbq (list read _)))
+     (set (expand-byteregister read))]
+    [(@instruction 'cmpq (list (and (or (@register _)
+                                        (@variable _))
+                                    read-a)
+                               (and (or (@register _)
+                                        (@variable _))
+                                    read-b)))
      (set read-a read-b)]
-    [(@instruction (or 'addq 'subq) (list _ read)) (set read)]
-    [(@call label arity) (list->set (take argument-passing-registers arity))]
-    [instruction/no-reads (set)]))
+    [(@instruction 'cmpq (or (list (and (or (@register _)
+                                            (@variable _))
+                                        read)
+                                   _)
+                             (list _
+                                   (and (or (@register _)
+                                            (@variable _))
+                                        read))))
+     (set read)]
+    [(@instruction 'negq (list (and (or (@register _)
+                                        (@variable _))
+                                    read)))
+     (set read)]
+    [(@instruction (or 'addq 'subq)
+                   (list (and (or (@register _)
+                                  (@variable _))
+                              read-a)
+                         (and (or (@register _)
+                                  (@variable _))
+                              read-b)))
+     (set read-a read-b)]
+    [(@instruction (or 'addq 'subq) (list _ (and (or (@register _)
+                                                     (@variable _))
+                                                 read)))
+     (set read)]
+    [(@call _ arity)
+     (list->set (take argument-passing-registers arity))]
+    [_
+     (set)]))
 
 ;; compute the list of locations an instruction writes to
 
 ;; write-set : instruction -> (listof (or register variable))
 (define (write-set instruction)
   (match instruction
-    [(@instruction (or 'movq 'addq 'subq) (list _ written)) (set written)]
-    [(@instruction 'negq (list written)) (set written)]
-    [(@call label arity) (list->set caller-saved-registers)]
-    [instruction/no-writes (set)]))
+    [(@instruction (or 'movzbq 'movq 'addq 'subq)
+                   (list _ (and (or (@register _)
+                                    (@variable _))
+                                written)))
+     (set written)]
+    [(@instruction 'cmpq (list _ _))
+     (set (@register 'rax))]
+    [(@set! _ written)
+     (set written)]
+    [(@set _ reg)
+     (set (expand-byteregister reg))]
+    [(@instruction 'negq (list (and (or (@register _)
+                                        (@variable _))
+                                    written)))
+     (set written)]
+    [(@call _ _)
+     (list->set caller-saved-registers)]
+    [_
+     (set)]))

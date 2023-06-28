@@ -1,0 +1,31 @@
+#lang racket
+
+;; the module implements the construction of a control-flow graph
+;; based on the basic blocks produced by explicate-control
+
+(provide ;; build a control flow graph of the basic blocks in the program and store it in the info field under 'control-flow
+ (contract-out [build-control-flow (-> @program? @program?)]))
+
+(require graph
+         "multigraph.rkt"
+         "ast.rkt"
+         "basic-block.rkt")
+
+;; build-control-flow-graph : (dict symbol basic-block) -> multigraph symbol symbol
+
+(define (build-control-flow-graph blocks)
+  (define graph (make-multigraph empty))
+  (for* ([(label block) (in-dict blocks)]
+         #:do [(add-vertex! graph label)]
+         [instruction (basic-block-body block)]
+         #:when ((disjoin @jump? @jumpif?) instruction))
+    (match-define (or (@jump label^)
+                      (@jumpif _ label^)) instruction)
+    (add-directed-edge! graph label label^))
+  graph)
+
+(define (build-control-flow program)
+  (match program
+    [(@program info blocks)
+     (@program (dict-set info 'control-flow (build-control-flow-graph blocks))
+               blocks)]))

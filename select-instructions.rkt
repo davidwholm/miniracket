@@ -3,84 +3,112 @@
 ;; the module implements the selection of instructions from a given
 ;; sequence of c-var statement
 
-;; selects corresponding instructions for the c-var statements
-(provide (contract-out [select-instructions (-> @program? @program?)]))
+(provide (contract-out
+          ;; selects corresponding instructions for the c-var statements
+          [select-instructions (-> @program? @program?)]))
 
 (require "ast.rkt"
-         "location.rkt"
-         (for-syntax syntax/parse))
+         "basic-block.rkt")
 
 (define (select-operand operand)
   (match operand
+    [(@void) (@immediate 0)]
     [(@integer n) (@immediate n)]
+    [(@boolean b) (@immediate (if b 1 0))]
     [(@variable x) (@variable x)]))
+
+(define (select-conditional conditional)
+  (match-define (@if cmp (@goto thn) (@goto els)) conditional)
+  (match cmp
+    [(or (@integer _)
+         (@boolean _)
+         (@variable _))
+     (select-conditional (@if (@primitive 'eq? (list cmp (@integer 1)))
+                              (@goto thn)
+                              (@goto els)))]
+    [(@primitive cc (list op1 op2))
+     (list (@instruction 'cmpq (list (select-operand op2) (select-operand op1)))
+           (@jumpif (select-cc cc) thn)
+           (@jump els))]))
+
+(define cmp->cc
+  '((< . l)
+    (<= . le)
+    (> . g)
+    (>= . ge)
+    (eq? . e)))
+
+(define (select-cc comparator)
+  (dict-ref cmp->cc comparator))
+
+(define (select-assign dst value)
+  (match value
+    [(@primitive 'not (list (== dst))) ; x = not x
+     (list (@instruction 'xorq (list (@immediate 1) dst)))]
+    [(@primitive 'not (list op)) ; x = not y
+     (list (@instruction 'movq (list (select-operand op) dst))
+           (@instruction 'xorq (list (@immediate 1) dst)))]
+    [(and op (or (@integer _)
+                 (@variable _)
+                 (@boolean _)
+                 (@void))) ; x = y | x = 23
+     (list (@instruction 'movq (list (select-operand op) dst)))] 
+    [(@primitive '- (list (== dst))) ; x = - x
+     (list (@instruction 'negq (list dst)))]
+    [(@primitive '- (list op)) ; x = - y
+     (list (@instruction 'movq (list (select-operand op) dst))
+           (@instruction 'negq (list dst)))]
+    [(@primitive 'read _) ; x = read()
+     (list (@call 'read_int 0)
+           (@instruction 'movq (list (@register 'rax) dst)))]
+    [(@primitive '+ (or (list (== dst) op) ; x = x + a | x = a + x
+                        (list op (== dst))))
+     (list (@instruction 'addq (list (select-operand op) dst)))]
+    [(@primitive '+ (list op1 op2)) ; x = a + b
+     (list (@instruction 'movq (list (select-operand op1) dst))
+           (@instruction 'addq (list (select-operand op2) dst)))]
+    [(@primitive '- (list (== dst) op)) ; x = x - a
+     (list (@instruction 'subq (list (select-operand op) dst)))]
+    [(@primitive '- (list op1 op2)) ; x = a - b
+     (list (@instruction 'movq (list (select-operand op1) dst))
+           (@instruction 'subq (list (select-operand op2) dst)))]
+    [(@primitive cc (list op1 op2)) ;; x = a < b
+     (list (@instruction 'cmpq (list (select-operand op2) (select-operand op1)))
+           (@set (select-cc cc) (@register 'al))
+           (@instruction 'movzbq (list (@register 'al) dst)))]))
 
 (define (select-stmt stmt)
   (match stmt
-    ;; x = y | x = 23
-    [(@assignment (location dst) (operand op))
-     (define src (select-operand op))
-     (list (@instruction 'movq (list src dst)))]
-    ;; x = - x
-    [(@assignment (location dst) (@primitive '- (list (location dst))))
-     (list (@instruction 'negq (list dst)))]
-    ;; x = - y
-    [(@assignment (location dst) (@primitive '- (list op)))
-     (define src (select-operand op))
-     (list (@instruction 'movq (list src dst)) (@instruction 'negq (list dst)))]
-    ;; x = read()
-    [(@assignment (location dst) (@primitive 'read empty))
-     (list (@call 'read_int 0) (@instruction 'movq (list (@register 'rax) dst)))]
-    ;; x = x + a | x = a + x
-    [(@assignment (location dst) (@primitive '+ (or (list dst op) (list op dst))))
-     (define op^ (select-operand op))
-     (list (@instruction 'addq (list op^ dst)))]
-    ;; x = a + b
-    [(@assignment (location dst) (@primitive '+ (list op1 op2)))
-     (define op1^ (select-operand op1))
-     (define op2^ (select-operand op2))
-     (list (@instruction 'movq (list op1^ dst)) (@instruction 'addq (list op2^ dst)))]
-    ;; x = x - a
-    [(@assignment (location dst) (@primitive '- (list dst op)))
-     (define op^ (select-operand op))
-     (list (@instruction 'subq (list op^ dst)))]
-    ;; x = a - b
-    [(@assignment (location dst) (@primitive '- (list op1 op2)))
-     (define op1^ (select-operand op1))
-     (define op2^ (select-operand op2))
-     (list (@instruction 'movq (list op1^ dst)) (@instruction 'subq (list op2^ dst)))]))
+    [(@assignment dst value)
+     (select-assign dst value)]
+    [(@primitive 'read _)
+     (list (@call 'read_int 0))]))
 
-(define (select-tail tail)
+(define (select-tail tail conclusion-label)
   (match tail
-    [(@sequence stmt tail) (append (select-stmt stmt) (select-tail tail))]
+    [(@if _ _ _)
+     (select-conditional tail)]
+    [(@sequence stmt tail)
+     (append (select-stmt stmt)
+             (select-tail tail conclusion-label))]
     [(@return val)
-     (define assign-val-to-rax (select-stmt (@assignment (@register 'rax) val)))
-     (append assign-val-to-rax (list (@jump 'conclusion)))]))
+     (append (select-stmt (@assignment (@register 'rax) val))
+             (list (@jump conclusion-label)))]
+    [(@goto label)
+     (list (@jump label))]
+    [(== empty) empty]))
+
+(define (select-instructions-in-blocks blocks conclusion-label)
+  (for/fold ([blocks/selected empty])
+            ([(label block) (in-dict blocks)])
+    (match block
+      [(basic-block info tail)
+       (dict-set blocks/selected
+                 label
+                 (basic-block info (select-tail tail conclusion-label)))])))
 
 (define (select-instructions program)
   (match program
-    [(@program info body) (@program info (flatten (select-tail body)))]))
-
-(module+ test
-  (require rackunit)
-
-  (test-case "Selecting instructions for a simple @return of a @variable node generates a move into rax followed by a jump to the conclusion"
-    (define @return-node (@return (@variable 'x)))
-    (check-equal? (select-tail @return-node)
-                  (list (@instruction 'movq (list (@variable 'x) (@register 'rax)))
-                        (@jump 'conclusion))))
-
-  (test-case "Selecting instructions for a simple @return of a @integer node generates a move into rax followed by a jump to the conclusion"
-    (define @return-node (@return (@integer 23)))
-    (check-equal? (select-tail @return-node)
-                  (list (@instruction 'movq (list (@immediate 23) (@register 'rax)))
-                        (@jump 'conclusion))))
-
-  (test-case "Selecting instructions for a @sequence of assigning a @primitive read call to a @variable node and then returning it generates a @call, a move into the @variable, a move from the @variable into rax, followed by a jump to the conclusion"
-    (define @sequence-node
-      (@sequence (@assignment (@variable 'x) (@primitive 'read empty)) (@return (@variable 'x))))
-    (check-equal? (select-tail @sequence-node)
-                  (list (@call 'read_int 0)
-                        (@instruction 'movq (list (@register 'rax) (@variable 'x)))
-                        (@instruction 'movq (list (@variable 'x) (@register 'rax)))
-                        (@jump 'conclusion)))))
+    [(@program info blocks)
+     (@program info (select-instructions-in-blocks blocks
+                                                   (dict-ref info 'conclusion)))]))

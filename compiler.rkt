@@ -6,11 +6,14 @@
          (contract-out [compile (-> any/c any/c)]))
 
 (require "parse.rkt"
+         "shrink.rkt"
          "uniquify.rkt"
+         "uncover-get.rkt"
          "remove-complex-operands.rkt"
          "type-check.rkt"
          "explicate-control.rkt"
          "select-instructions.rkt"
+         "build-control-flow.rkt"
          "uncover-live.rkt"
          "build-interference.rkt"
          "allocate-registers.rkt"
@@ -23,11 +26,14 @@
 (define (compile sexp)
   (~> sexp
       parse
+      shrink
       uniquify
+      uncover-get!
       remove-complex-operands
       type-check
       explicate-control
       select-instructions
+      build-control-flow
       uncover-live
       build-interference
       allocate-registers
